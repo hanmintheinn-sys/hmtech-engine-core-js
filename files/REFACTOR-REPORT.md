@@ -124,6 +124,41 @@ bridge present. A full bare-global sweep after the fix finds no further
 unresolved uses (remaining hits are locals declared in their own files).
 Fix commit pushed to `main` (see report below); browser re-check pending.
 
+## Browser re-check after boot fix (2026-12-09, manager first-hand)
+
+Re-check on the live Pages workbench — **PASS**: 3D inline-4 block renders
+in X-Ray Flow View (liners, main caps, gold oil-gallery pipes, flow
+lines), status "HM Engine Block Foundation Pro Ready — 1KD-FTV X-Ray Flow
+Active", MASS 90.5 kg / TRIS 45,600 / BBOX 534×343×282 mm (harness numbers
+reproduced exactly), 1KD-FTV confirmed as default (preset list + JSON
+reader: `Toyota_1KD_FTV_3_0L_CRDi`, bore 96 / stroke 103 / GG25), physics
+live (oil 3.08/3.05 bar, flow 21.3 L/min, coolant 59.8 L/min ΔT +11.5 °C,
+liner 154.4 °C / deck 170.8 °C, bore ΔD +142 µm, force 83.2 kN, SF 3.71,
+heat 45.2 kW, Re 7956, web stress 67.4 MPa, defl 2.12 µm), tabs switch
+(ENGINES panel shows 6 presets + JSON reader). Console error count still
+NOT determinable in that browser (DevTools cannot be opened there) — page
+runs with no visible error, but "0 errors" is not claimed.
+
+**New observation — CLEARANCE WARN badge (basis outcome, NOT a refactor
+regression):** the 1KD preset shows CLEARANCE WARN. Verified by hand with
+the verbatim basis formulas: crank swing R 95.2 mm, skirt clearance +7.8 mm
+OK, but Balancer #1 margin −32.6 mm and #2 −22.1 mm (bal1 (28,−82),
+bal2 (52,82), Ø36 vs swing + bore/2 + 6). The check is a crude radial
+margin that ignores X separation (balancer shafts sit at main webs, offset
+along X from the crank swing plane), and the preset values are the basis's
+own — nothing was changed. Recorded as open item 8; values are NOT
+"fixed".
+
+## Commits
+
+- `265154d6` — Initial refactor: basis HTML to ES modules + Home page
+  (Twin F1/F2 applied). 37 files.
+- `ccd38181` — Fix workbench boot: missing imports in bindings/export,
+  bare blockRoot in readouts. 37 files (4 changed).
+- Pages: `https://hanmintheinn-sys.github.io/hmtech-engine-core-js/`
+  (main/root, HTTP 200 on /, workbench.html, src/main.js,
+  src/physics/block-core.js; Home 8 tiles rendered; workbench boots).
+
 ## NOT checked here (manager verification)
 
 - **Browser boot check NOT done in this subagent** (no live browser):
@@ -291,6 +326,11 @@ desktop layout untouched.
    MAP + IAT carry no usable transfer; never-invent list of 13 items).
    Foundation presets are block/geometry only — NO component slots yet,
    so nothing from it is wired in today; recorded here, not acted on.
+8. **1KD CLEARANCE WARN (basis outcome, 2026-12-09 re-check):** 1KD preset
+   shows CLEARANCE WARN — Balancer #1 margin −32.6 mm, #2 −22.1 mm by the
+   basis's own verbatim radial check (skirt +7.8 mm OK). Check ignores X
+   separation (balancers at main webs); preset values are the basis's own.
+   Open item — values NOT "fixed".
 
 ## Follow-ups (manager routes; not acted on now)
 
