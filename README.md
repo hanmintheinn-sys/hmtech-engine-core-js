@@ -16,7 +16,8 @@ python3 -m http.server 8000
 | Track | State |
 |---|---|
 | Block core (`src/physics/block-core.js`) | REAL — oil, coolant, thermal, structural, verbatim from basis; NO parameters inside (formulas only, global maths) |
-| Part picker (`src/three/pick.js`) | REAL — click part/joint/socket on the 3D model, scale by text input (view only) |
+| Mounts & tilt (`src/physics/mount-tilt.js`, `src/three/tilt.js`) | REAL — 2 mounts × 3 bolts, gravity moment + heavy side (static), test-angle 3D tilt |
+| Part picker (`src/three/pick.js`) | REAL — click part/joint/socket on the 3D model, scale by text input (view only), info only on click |
 | Block parameters (`src/physics/parameters.js`) | REAL — all tunable numbers, EST, handed to the core via setContext |
 | Part sockets (`src/physics/sockets.js`) | REAL — Twin 5 kinds (belt/chain/gear/pipe/wire), SI physics only, swap-safe interface |
 | HM Bench (`bench.html`) | REAL — world/sandbox + live engine + SI sockets, no 3D |

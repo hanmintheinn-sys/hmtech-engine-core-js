@@ -80,11 +80,11 @@ function clearHelper() {
 function fmtScale(s) { return `${s.x.toFixed(2)} × ${s.y.toFixed(2)} × ${s.z.toFixed(2)}`; }
 
 function syncPartInspector() {
+  // Info shows ONLY after a click. Nothing is shown before that, and
+  // deselecting hides it again — no hint text, no empty panel.
   const sel = appState.selectedPart;
-  const empty = !sel;
-  el("partEmpty").style.display = empty ? "block" : "none";
-  el("partDetail").style.display = empty ? "none" : "block";
-  if (empty) { el("partName").textContent = "—"; return; }
+  el("partDetail").style.display = sel ? "block" : "none";
+  if (!sel) { el("partName").textContent = "—"; return; }
   const box = boxOf(sel.mesh);
   const size = box.getSize(new THREE.Vector3());
   el("partName").textContent = sel.name;

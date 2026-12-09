@@ -491,6 +491,42 @@ deselect on empty click, drag does not select, caliper mode blocks the
 picker. One rule fix during testing: the first JOINT regex matched
 `Main_Bearing_Cap_1` (contains "Bearing") — narrowed to `_Bearing_<n>`.
 
+## §12 1-cyl block + mounts/bolts + gravity + tilt step 1 (Han, 2026-12-09 15:50–15:51)
+
+"1 cylinder block လုပ်ထား။ engine mounts တွေရော bolt နဲ့တပ်ထား။ gravity
+ထည့် environment core မှာ." + "Mounts 2ခုပဲ တပ်ထားရင် weight များတဲ့ဘက်ကို
+စောင်းတာမျိုး စမ်းလို့ရအောင် ပထမအဆင့် လုပ်ထားပေး." + "text တွေကို ဘာတွေညာတွေ
+လူပိန်းလိုလျောက်ရေးမထားနဲ့" (labels + values only, no prose) + "Part ကို
+click မှ info ပြတာမျိုးလုပ်" (info only on click).
+
+- **1-cyl default:** `DEFAULT_CONFIG` is now the HMTECH-1CYL preset
+  (workbench + bench; 1KD one click away). 1-cyl verified first-hand
+  (real builder, three r160): 83 meshes, dry 21.66 kg, disp 0.296 L,
+  CG [-8.5, 44.1, -4.2] mm. Bench boot at 2200/65/115: oil 3.08/3.07,
+  flow 12.3 L/m, coolant 34.8/+2.0 °C, heat 4.5 kW, web 55 kN / SF 2.77.
+- **Mounts + bolts:** each mount pad (`EngineMount_Boss_NegZ/PosZ`)
+  now carries its 3 bolts (shank + hex head, bolts layer, 6 total).
+  1KD dry mass 90.5 → 90.58 kg from the bolts. `buildState.mounts`
+  reports the 2 pad positions for the tilt calc.
+- **Gravity:** `STANDARD_GRAVITY_M_S2 = 9.80665` (defined constant) in
+  `src/environment/world.js`; every world carries `gravity_m_s2`,
+  shown on bench + workbench. The block core does not consume it.
+- **Tilt, step 1 (static only):** `src/physics/mount-tilt.js` —
+  gravity moment about the mount axis from block mass + CG
+  (1-cyl: 3.28 N·m, CG off axis 25.8 mm, heavy side -X Bell).
+  The tilt ANGLE is not computed (mount stiffness GAP): the user types
+  a test angle and `src/three/tilt.js` rotates the block about the
+  mount axis in 3D. The angle is the user's test input, never a claim.
+- **Click-only info:** the Part tab shows nothing before a click
+  (hint text removed); info appears on click, hides again on deselect.
+
+### Verification (Node, 2026-12-09 ~15:52)
+- Tilt test: ALL PASS (30/30) — gravity, 1-cyl default, 1-cyl build
+  (83 meshes, bolts 6+6), moment 3.28 N·m / heavy -X / offset 25.8 mm,
+  tilt transform (0° identity, axis point fixed at 5°), 1KD bolts.
+- Bench-boot (1-cyl default): ALL PASS. Pick: ALL PASS (30/30).
+  Sockets, parity: ALL PASS. `node --check`: 40 modules.
+
 ## Follow-ups (manager routes; not acted on now)
 
 - **UI-track verification:** the UI Development chat owns first-hand

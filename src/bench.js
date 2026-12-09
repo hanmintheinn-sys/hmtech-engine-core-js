@@ -29,7 +29,10 @@ function displacement_L(cfg) {
 }
 
 let world = createWorld("AUNGPAN");
-let config = sanitizeConfig(REAL_ENGINE_PRESETS[0].config); // 1KD-FTV default
+// Default engine is the HMTECH-1CYL (Han, 2026-12-09) — the 1-cylinder
+// Twin block is the engine under test.
+const DEFAULT_PRESET = REAL_ENGINE_PRESETS.find((p) => p.key === "hm_1cyl");
+let config = sanitizeConfig(DEFAULT_PRESET.config);
 let simRunning = true;
 
 const core = new HMBlockPhysicsCore({
@@ -60,6 +63,7 @@ function renderWorld() {
   el("benchWorldAmbient").textContent = `${world.ambient_C} °C`;
   el("benchWorldPress").textContent = `${world.ambient_kPa} kPa`;
   el("benchWorldDensity").textContent = `${world.air_density_kg_m3} kg/m³`;
+  el("benchWorldGravity").textContent = `${world.gravity_m_s2.toFixed(2)} m/s²`;
   el("benchWorldHumidity").textContent = world.humidity_pct === null ? "GAP" : `${world.humidity_pct} %`;
   el("benchWorldIn").textContent = `${core.input.ambient_C} °C`;
 }
@@ -106,7 +110,7 @@ function stepAndRender(dt) {
 el("benchEngineSel").innerHTML = REAL_ENGINE_PRESETS.map(
   (p) => `<option value="${p.key}">${p.label} — ${p.sub}</option>`
 ).join("");
-el("benchEngineSel").value = REAL_ENGINE_PRESETS[0].key;
+el("benchEngineSel").value = DEFAULT_PRESET.key;
 el("benchEngineSel").addEventListener("change", (e) => {
   const p = REAL_ENGINE_PRESETS.find((x) => x.key === e.target.value);
   if (p) applyConfig(p.config);

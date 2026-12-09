@@ -104,7 +104,7 @@ export function buildEngineBlockFoundation(cfgInput) {
   buildState = {
     layers, oilStreams: [], waterStreams: [], linerMeshes: [], deckMeshes: [],
     jacketMeshes: [], castingMaterials: [castMat, machDeckMat],
-    hardpoints: {}, clearances: [], massReport: null
+    hardpoints: {}, clearances: [], massReport: null, mounts: []
   };
   appState.buildState = buildState; // publish early: addFlowStream reads appState.buildState
 
@@ -209,11 +209,28 @@ export function buildEngineBlockFoundation(cfgInput) {
       layers.casting.add(boss);
     }
 
-    // Engine Mount Triangular 3-Bolt Pad on each side
+    // Engine Mount Triangular 3-Bolt Pad on each side + its 3 bolts.
+    // The pad is bolted to the chassis rail through the pad face (Z).
+    const mntX = totalBlockLenX * 0.05, mntY = Math.max(15, crankcaseTopY * 0.45);
+    const mntZ = side * (crankcaseWidthZ * 0.5 + 4);
     const mntPad = new THREE.Mesh(new THREE.BoxGeometry(62, 46, 12), machDeckMat);
-    mntPad.position.set(totalBlockLenX * 0.05, Math.max(15, crankcaseTopY * 0.45), side * (crankcaseWidthZ * 0.5 + 4));
+    mntPad.position.set(mntX, mntY, mntZ);
     mntPad.name = `EngineMount_Boss_${idx === 0 ? "NegZ" : "PosZ"}`;
     layers.casting.add(mntPad);
+    buildState.mounts.push({ name: mntPad.name, pos: [mntX, mntY, mntZ] });
+    [[-18, 12], [18, 12], [0, -14]].forEach(([dx, dy], bi) => {
+      const bn = `${idx === 0 ? "NegZ" : "PosZ"}_${bi + 1}`;
+      const shank = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 16, 10), boltMat);
+      shank.rotation.x = Math.PI / 2;
+      shank.position.set(mntX + dx, mntY + dy, mntZ);
+      shank.name = `EngineMount_Bolt_${bn}`;
+      layers.bolts.add(shank);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.2, 7.5, 6), boltMat);
+      head.rotation.x = Math.PI / 2;
+      head.position.set(mntX + dx, mntY + dy, mntZ + side * 9.75);
+      head.name = `EngineMount_BoltHead_${bn}`;
+      layers.bolts.add(head);
+    });
   });
 
   // End walls (+X Front Timing & -X Rear Bellhousing)

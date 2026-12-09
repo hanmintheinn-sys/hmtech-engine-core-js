@@ -45,5 +45,6 @@ buildState: {
   physicsCore: null,
   selectedPart: null, // { mesh, name, layer, kind } — click selection (src/three/pick.js)
   partScales: {}, // part name -> { x, y, z } view scales, re-applied after rebuild
-  pickHelper: null // cyan BoxHelper framing the selected part
+  pickHelper: null, // cyan BoxHelper framing the selected part
+  tilt: { angleDeg: 0 } // mount-tilt TEST angle (user input, deg) — src/three/tilt.js
 };

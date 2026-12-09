@@ -20,6 +20,11 @@
 
 export const WORLD_BOUNDARY_VERSION = "1.0.0";
 
+// Standard gravity (m/s²) — a defined constant (9.80665 exact by
+// definition), VERIFIED. The world owns gravity; no core defines it.
+// The block core does not consume it; the mount-tilt step does.
+export const STANDARD_GRAVITY_M_S2 = 9.80665;
+
 // Dry-air gas constant (J/kg·K) — a universal physics constant, global maths.
 const R_DRY_AIR_J_KG_K = 287.05;
 
@@ -58,6 +63,7 @@ export function createWorld(preset = "AUNGPAN") {
     ambient_C: p.ambient_C,
     ambient_kPa: p.ambient_kPa,
     air_density_kg_m3: Number(air_density_kg_m3.toFixed(3)),
+    gravity_m_s2: STANDARD_GRAVITY_M_S2,
     humidity_pct: null, // GAP — no source; never invented
     note: p.note
   });

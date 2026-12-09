@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { el } from "../utils.js";
 import { appState } from "../state.js";
+import { computeMountTilt } from "../physics/mount-tilt.js";
 
 export function updateAllStaticReadouts() {
   const cfg = appState.activeConfig;
@@ -120,7 +121,37 @@ export function syncWorldUI() {
   el("worldAmbient").textContent = `${w.ambient_C} °C`;
   el("worldPress").textContent = `${w.ambient_kPa} kPa`;
   el("worldDensity").textContent = `${w.air_density_kg_m3} kg/m³`;
+  el("worldGravity").textContent = `${w.gravity_m_s2.toFixed(2)} m/s²`;
   el("worldHumidity").textContent = w.humidity_pct === null ? "GAP" : `${w.humidity_pct} %`;
+}
+
+// Mounts & tilt (step 1, static). Values from the live build + world gravity.
+export function syncMountUI() {
+  const st = appState.buildState;
+  const mr = st?.massReport;
+  const mounts = st?.mounts || [];
+  const w = appState.world;
+  if (!mr || mounts.length < 2 || !w) return;
+  let bolts = 0;
+  appState.blockRoot?.traverse((c) => {
+    if (c.isMesh && typeof c.name === "string" && c.name.startsWith("EngineMount_Bolt_")) bolts++;
+  });
+  el("mountCount").textContent = `${mounts.length} / ${bolts}`;
+  el("mountG").textContent = `g ${w.gravity_m_s2.toFixed(2)}`;
+  const t = computeMountTilt({
+    mass_kg: mr.dry_mass_kg, cg_mm: mr.cg_mm,
+    mountA_mm: mounts[0].pos, mountB_mm: mounts[1].pos,
+    gravity_m_s2: w.gravity_m_s2
+  });
+  if (!t) return;
+  const A = mounts[0].pos;
+  el("mountAxis").textContent = t.axisIsZ ? `Z @ x ${A[0].toFixed(1)}, y ${A[1].toFixed(1)}` : "—";
+  el("mountCgOff").textContent = `${t.cgOffsetMm} mm`;
+  el("mountMoment").textContent = `${Math.abs(t.moment_Nm).toFixed(2)} N·m`;
+  el("mountHeavy").textContent =
+    t.heavySide === "-X" ? "-X Bell" : t.heavySide === "+X" ? "+X Front" : "—";
+  appState.tilt.moment_Nm = Math.abs(t.moment_Nm);
+  appState.tilt.heavySide = t.heavySide;
 }
 
 export function updateLiveTelemetryUI(output, input) {

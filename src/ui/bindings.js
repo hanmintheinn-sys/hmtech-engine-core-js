@@ -13,6 +13,7 @@ import { syncFormFromConfig, readConfigFromForm, syncPhysicsSlidersFromInput, sy
 import { createWorld, worldToInput } from "../environment/world.js";
 import { showToast } from "./toast.js";
 import { focusBlock, applyWireframe, applyEdges } from "../three/view-tools.js";
+import { applyMountTilt } from "../three/tilt.js";
 import { triggerDownload, exportBlockGlb, exportBlockStl, exportFoundationManifest } from "../three/export.js";
 import { parseRealEngineConfigJson } from "../config/parse.js";
 import { REAL_ENGINE_PRESETS } from "../config/presets.js";
@@ -128,6 +129,17 @@ el("worldPresetSel").addEventListener("change", e => {
   syncWorldUI();
   if (!appState.uiState.simRunning) deps.driveAndTelemetry(0.016);
   showToast(`Physics world: ${appState.world.preset} — ${appState.world.ambient_C}°C, ${appState.world.ambient_kPa} kPa, air ${appState.world.air_density_kg_m3} kg/m³`);
+});
+
+// Mount tilt test: the angle is a test input — typing rotates the block
+// about the mount axis in 3D. Reset returns it to 0°.
+el("mountTiltAngle").addEventListener("input", e => {
+  const v = Number(e.target.value);
+  if (Number.isFinite(v)) applyMountTilt(Math.min(10, Math.max(-10, v)));
+});
+el("mountTiltReset").addEventListener("click", () => {
+  el("mountTiltAngle").value = "0";
+  applyMountTilt(0);
 });
 
 el("btnPushBackendIn").addEventListener("click", () => {

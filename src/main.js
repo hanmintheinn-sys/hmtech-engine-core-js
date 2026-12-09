@@ -20,7 +20,8 @@ import { HMBlockPhysicsCore } from "./physics/block-core.js";
 import { BLOCK_PHYSICS_PARAMS, DEFAULT_BLOCK_INPUT } from "./physics/parameters.js";
 import { createWorld, worldToInput } from "./environment/world.js";
 import { drive3DAnimation } from "./animation/flow.js";
-import { updateAllStaticReadouts, syncFormFromConfig, updateLiveTelemetryUI, syncWorldUI } from "./ui/readouts.js";
+import { updateAllStaticReadouts, syncFormFromConfig, updateLiveTelemetryUI, syncWorldUI, syncMountUI } from "./ui/readouts.js";
+import { applyMountTilt } from "./three/tilt.js";
 import { initUI } from "./ui/bindings.js";
 import { showToast } from "./ui/toast.js";
 
@@ -41,6 +42,8 @@ function rebuild(cfgInput) {
   });
   updateAllStaticReadouts();
   reapplyPartScales(); // stored part scales survive the rebuild (by name)
+  syncMountUI(); // mounts + gravity moment + heavy side for the new build
+  applyMountTilt(appState.tilt.angleDeg); // re-apply the test angle about the new axis
   appState.physicsCore.step(0.016);
   driveAndTelemetry(0.016);
   return st;
@@ -101,4 +104,4 @@ new ResizeObserver(() => {
   appState.camera.aspect = w / h; appState.camera.updateProjectionMatrix(); appState.renderer.setSize(w, h);
 }).observe(el("viewportHost"));
 requestAnimationFrame(renderLoop);
-showToast("HM Engine Block Foundation Pro Ready — 1KD-FTV X-Ray Flow Active");
+showToast(`HM Engine Block Foundation Pro Ready — ${appState.activeConfig.engine_name} X-Ray Flow Active`);

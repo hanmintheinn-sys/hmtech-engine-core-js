@@ -367,6 +367,22 @@
             <label class="layer-chk"><input type="checkbox" id="vis_flow" checked /> Pipe Flow 3D</label>
             <label class="layer-chk"><input type="checkbox" id="vis_hardpoints" /> Datum Points</label>
           </div>
+
+          <div class="sec-title"><span>Mounts &amp; Tilt</span><span class="mono" id="mountG">g 9.81</span></div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="k-lbl">Mounts / Bolts</div><div class="k-val mono" id="mountCount">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Axis</div><div class="k-val mono" id="mountAxis">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">CG Off Axis</div><div class="k-val mono" id="mountCgOff">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Moment (block)</div><div class="k-val mono" id="mountMoment">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Heavy Side</div><div class="k-val mono" id="mountHeavy">--</div></div>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Tilt Test (°)</span>
+            <input type="number" id="mountTiltAngle" min="-10" max="10" step="0.5" value="0" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr;gap:5px;margin-top:6px;">
+            <button class="btn btn-sm" id="mountTiltReset">↺ Tilt 0°</button>
+          </div>
         </div>
 
         <!-- TAB 2: IN-BLOCK CAMSHAFT & BALANCER SHAFTS -->
@@ -568,6 +584,7 @@
             <div class="kpi-card"><div class="k-lbl">Ambient Temp</div><div class="k-val mono" style="color:var(--cyan)" id="worldAmbient">--</div></div>
             <div class="kpi-card"><div class="k-lbl">Ambient Pressure</div><div class="k-val mono" style="color:var(--cyan)" id="worldPress">--</div></div>
             <div class="kpi-card"><div class="k-lbl">Air Density</div><div class="k-val mono" style="color:var(--cyan)" id="worldDensity">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Gravity</div><div class="k-val mono" style="color:var(--cyan)" id="worldGravity">--</div></div>
             <div class="kpi-card"><div class="k-lbl">Humidity</div><div class="k-val mono" style="color:var(--text-muted)" id="worldHumidity">GAP</div></div>
           </div>
 
@@ -588,11 +605,6 @@
         <!-- RIGHT TAB: CLICKED PART / JOINT / SOCKET — SCALE BY TEXT INPUT -->
         <div class="pane-section" id="tabPart">
           <div class="sec-title"><span>Selected Part</span><span class="badge badge-cyan" id="partKind">—</span></div>
-          <div id="partEmpty" style="font-size:11px;color:var(--text-sec);line-height:1.5;">
-            Click a part, joint or socket on the 3D model to select it.
-            Dragging the view does not select. Click empty space to deselect.
-            Caliper mode owns clicks while it is on.
-          </div>
           <div id="partDetail" style="display:none;">
             <div class="code-box mono" id="partName" style="margin-bottom:8px;font-size:12px;">—</div>
             <div class="kpi-grid">
