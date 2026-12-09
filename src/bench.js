@@ -20,8 +20,12 @@ import { sanitizeConfig } from "./config/sanitize.js";
 import { METAL_MATERIALS } from "./materials/index.js";
 
 // Displacement (L) from config — pure maths, no builder, no THREE.
+// Volume in m³ (bore/stroke in m) × 1000 = litres. A missing ×1000 here
+// silently shrinks displacement 1000× (0.003 L for 1KD) and with it the
+// heat-rejection, coolant ΔT and liner/deck temperatures — caught by the
+// live browser check 2026-12-09 (bench showed heat 0.5 kW, ΔT +0.1 °C).
 function displacement_L(cfg) {
-  return (cfg.cylCount * Math.PI * Math.pow(cfg.bore / 1000, 2) * (cfg.stroke / 1000)) / 4;
+  return (cfg.cylCount * Math.PI * Math.pow(cfg.bore / 1000, 2) * (cfg.stroke / 1000)) / 4 * 1000;
 }
 
 let world = createWorld("AUNGPAN");

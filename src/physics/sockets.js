@@ -131,7 +131,11 @@ export function connect(socketA, socketB) {
 
 // --- The block as the first part: its sockets, from REAL core output ---
 // Values come only from the core's actual output packet + input packet,
-// converted to SI at this boundary. Nothing is invented:
+// converted to SI at this boundary. Nothing is invented. NOTE: the output
+// packet carries display-rounded values (oil flow 21.3 not 21.2888 L/min),
+// so socket values inherit that display rounding (≤0.05%) — a raw-precision
+// socket channel awaits a raw core output; the quantities crossing are
+// still SI physics, never display units.
 //   oil_gallery (pipe): pressure + mass flow + temperature — all driven.
 //   coolant_jacket (pipe): mass flow + temperature driven; pressure is GAP
 //     (the core outputs no coolant pressure — null, never invented).
