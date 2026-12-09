@@ -21,6 +21,7 @@ python3 -m http.server 8000
 | Block parameters (`src/physics/parameters.js`) | REAL — all tunable numbers, EST, handed to the core via setContext |
 | Part sockets (`src/physics/sockets.js`) | REAL — Twin 5 kinds (belt/chain/gear/pipe/wire), SI physics only, swap-safe interface |
 | HM Bench (`bench.html`) | REAL — world/sandbox + live engine + SI sockets, no 3D |
+| HM Builder (`builder.html`) | STEP 1 — empty 3D world, add Block + parts one by one, click-edit, drag-drop; Node harness 52/52 PASS, NOT pushed, browser check owed |
 | Config / presets / materials / geometry | REAL — 6 presets, 5 alloys, parametric block builder |
 | Environment (`src/environment/`) | REAL — physics world / sandbox (AUNGPAN + STANDARD presets, air density), Vogel oil viscosity, coolant properties |
 | Animation flow/thermal/vibration | REAL — driven by block-core output |
@@ -30,8 +31,9 @@ python3 -m http.server 8000
 
 ## Layout
 
-- `index.html` — Home page (9 tiles, HMV2 pattern, no Three.js; HM Bench first)
+- `index.html` — Home page (10 tiles, HMV2 pattern, no Three.js; HM Bench first, Builder second)
 - `bench.html` — HM Bench: world/sandbox + live engine + SI part sockets (no 3D)
+- `builder.html` — HM Builder Step 1: empty 3D world, palette + click-edit + drag-drop (links from Home + bench)
 - `workbench.html` — Block Workbench (the basis foundation tool, refactored shell)
 - `src/config/` — coordinate standard (Option-A), presets, sanitize, JSON parse, schema, grades
 - `src/materials/` — 5-alloy database
@@ -40,6 +42,7 @@ python3 -m http.server 8000
 - `src/environment/` — physics world / sandbox + fluid properties
 - `src/animation/` — basis-driven flow/thermal/vibration + kinematics shell
 - `src/three/` — scene, cutaway, caliper, export, view tools
+- `src/builder/` — Builder Step 1: palette part factories, drag-drop, inspector
 - `src/ui/` — toast, readouts, bindings
 - `src/state.js` — the former module-scope globals, made explicit
 - `src/main.js` — wiring + boot (1KD-FTV default)

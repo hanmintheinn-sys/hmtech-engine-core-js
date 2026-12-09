@@ -537,6 +537,102 @@ click မှ info ပြတာမျိုးလုပ်" (info only on click).
 - Bench-boot (1-cyl default): ALL PASS. Pick: ALL PASS (30/30).
   Sockets, parity: ALL PASS. `node --check`: 40 modules.
 
+## 13. HM Builder — Step 1 (empty 3D world, 2026-12-09 ~19:00, NOT pushed)
+
+Han (2026-12-09 18:48–18:50): "Block add ချင် add မယ်, ကျန် part တွေ
+တစ်ခုချင်း add လို့ရမယ်။ click edit, drag drop လုပ်လို့ရမယ့် physics
+environment" + "Minecraft... empty 3d virtual environment" + "ငါ build
+ချင်တာ build လို့ရမယ့်နေရာ, စမ်းသပ်လို့ရမယ့်နေရာ bench ကိုပြောတာ".
+The Bench is a Minecraft-like EMPTY 3D virtual environment: build what
+you want, test it. Fallback (Han): if the builder can't be done, merge
+back to single HTML.
+
+### Files (new)
+- `builder.html` (213 lines) — shell mirroring the workbench grid
+  (280px + 1fr + 300px), same importmap (three r160), palette left,
+  viewport centre, inspector + Block Physics right, world badge, status
+  bar. Terse labels only, no prose. Mobile: panels stack below a 55vh
+  viewport (no drawer pattern).
+- `src/builder.js` (147 lines) — boot: AUNGPAN world, `createViewport()`
+  (reused, root renamed `HM_BUILDER_ROOT`), `initParts`, block core
+  two-phase setup like bench.js (constructor with `{params, input}`,
+  `setContext` only when a Block is added), palette wiring (added part
+  auto-selected), Remove / Clear, parts-count HUD, rAF loop (core steps
+  only while a Block exists; `document.hidden` pause).
+- `src/builder/parts.js` (167 lines) — palette factories. Stage once,
+  clone: the 1-cyl block is built ONCE off-scene into a detached staging
+  group (`ensureStaged`, swaps `appState.blockRoot` temporarily); adds
+  CLONE staged meshes (shared geometry/material — cheap; removing a
+  part never disposes staging geometry). Block clones the whole staged
+  block; singles clone one staged mesh (Bolt = shank + head group).
+  ALL dims from the hm_1cyl preset only — no invented dim. Balancer
+  shaft has no builder mesh: built from MEASURED staged geometry —
+  length = staged tunnel bbox X (129 mm), journal Ø = balBoreD − 4
+  (24 mm, builder bush inner Ø), at the tunnel position (0, 18, −64);
+  eccentric lobe NOT modelled (Twin value exists, no geometry spec —
+  GAP). Names unique per kind (`Block_1`, `Liner_1`, ...); kind by the
+  pick.js name rule (`MountPad_1` = SOCKET, rest PART). Single parts
+  placed on the grid (3 per row, 170 mm X / 180 mm Z, first slot
+  x = 220, z = 0), bbox bottom at y = 0. One Block at a time — palette
+  Block button disables while a Block exists.
+- `src/builder/drag.js` (88 lines) — one pointer handler owns click +
+  drag (5 px threshold, pick.js rule): click selects the hit part root
+  (or deselects on empty space); drag slides the SELECTED part on the
+  ground plane (XZ at its own Y, grab offset kept); orbit disabled only
+  while a drag actually runs, restored on pointer-up; orbit still owns
+  empty-space drags. Pure `dragPointOnPlane(origin, dir, planeY)`.
+- `src/builder/inspector.js` (86 lines) — mirrors the workbench Part
+  tab via pick.js (`selectPart` / `clearSelection` / `applyPartScale`,
+  BoxHelper highlight): name/kind/layer/position/size + scale X/Y/Z +
+  uniform (0.10–3.00) + Reset / Deselect + Remove. Info shows ONLY
+  after a click — nothing before, hidden again on deselect. Scale is a
+  3D view transform only; mass/physics never use it.
+- Links: Home tile "Builder" after the Bench tile (`index.html`, now
+  10 tiles) + `bench.html` header nav → `builder.html`.
+- `bench.html` physics untouched; workbench default untouched; no Twin
+  files touched. NOT pushed to GitHub (task rule).
+
+### Bugs found by the harness (fixed in this step)
+- `parts.js` looked up the balancer tunnel as `Balancer_A_Tunnel` —
+  no such mesh exists; the builder names it `Balancer_1_Tunnel`
+  (`block-builder.js:655`, `Balancer_${bal.id}_Tunnel`, id 1). Fixed
+  to `Balancer_1_Tunnel`; Balancer add now works.
+- Stale figure corrected: the §12 "83 meshes" 1-cyl count predates
+  the 12 mount-bolt meshes (6 shanks + 6 heads, Layer_bolts). The
+  staged 1-cyl block now measures **95 meshes** (layer census:
+  casting 26, liners 4, caps 2, bolts 44, water 3, oil 12, flow 0,
+  hardpoints 4); dry mass 21.66 kg and displacement 0.296 L unchanged.
+- Pre-existing builder quirk (not fixed here): one UNNAMED mesh sits
+  in Layer_bolts between `MainCap_BoltHead_2_4` and
+  `OilGallery_FrontPlug_PosX`.
+
+### Verification (Node, 2026-12-09 ~19:00, real three r160)
+- `node --check`: all **44 modules** pass (40 existing + builder.js +
+  builder/parts.js + builder/drag.js + builder/inspector.js).
+- Harness `/tmp/hmcore2/builder-test/builder-test.mjs` — boots the REAL
+  `src/builder.js` against a DOM stub, real three r160, stub
+  WebGLRenderer via a Node module loader (no WebGL context in Node;
+  PMREM is try/catch-guarded in `scene.js`). **52/52 PASS**, including:
+  empty scene 0 part meshes, world badge AUNGPAN / 86.8 kPa, inspector
+  hidden before any click; Add Block = Block_1, 95 meshes, at origin,
+  button disabled, physics **0.296 L / 3.08 / 3.07 bar / 4.5 kW**
+  (matches bench 1-cyl values); Liner_1 bbox 86.80 × 122.76 × 86.80 mm
+  (OD 86 + bevel 0.4×2, length 121.76 + bevel 0.5×2,
+  block-builder.js:448), bottom y = 0; MainCap_1 = staged cap mesh,
+  bbox identical to the staged cap inside Block_1; Balancer_1 Ø24 ×
+  129 mm (geometry r 12, height 129; bbox Y 23.64 is 18-segment
+  faceting, not a wrong diameter); Bolt_1 = shank + head; MountPad_1
+  62 × 46 × 12 mm; Liner_2 unique name + different slot; click selects
+  Liner_1 (inspector PART, visible), empty click deselects (hidden);
+  drag moves the part on XZ, Y unchanged, orbit off during drag and
+  back on after; `dragPointOnPlane` (0,0,150), parallel → null,
+  upward → null; scale X 1.5 live; Remove deletes the selected part;
+  Clear empties the scene, re-enables the Block button, clears the
+  physics readout; re-add after Clear = Block_2, 95 meshes, physics
+  back (3.08 / 3.07 bar).
+- Browser / Pages check NOT done (not pushed) — owed by the parent
+  agent after the push decision.
+
 ## Follow-ups (manager routes; not acted on now)
 
 - **UI-track verification:** the UI Development chat owns first-hand
