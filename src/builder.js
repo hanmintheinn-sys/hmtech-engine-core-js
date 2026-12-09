@@ -1,11 +1,12 @@
 // src/builder.js — HM Builder boot + wiring (Step 1).
 // An EMPTY 3D world on load: renderer + camera + grid + axes + world
 // badge, NO block, NO part. The palette adds parts one by one (Block —
-// HMTECH-1CYL, Liner, Main Cap, Balancer, Bolt, Mount Pad); click selects,
-// drag moves the selected part on the ground plane, Remove / Clear empty
-// the scene. Live physics runs for the added Block only (block core +
-// parameters.js + world ambient, bench defaults 2200 rpm / 65% / 115 bar
-// / 82 °C / 95 °C). No parameters live here — the core receives them via
+// Custom Foundation 1Cyl 84x86 (Phase 1 generic default), Liner, Main
+// Cap, Balancer, Bolt, Mount Pad); click selects, drag moves the
+// selected part on the ground plane, Remove / Clear empty the scene.
+// Live physics runs for the added Block only (block core +
+// parameters.js + world ambient, Phase 1 defaults 2200 rpm / 95 bar /
+// 1.2 bar coolant / 86 °C / 94 °C). No parameters live here — the core receives them via
 // setContext, the world supplies ambient. One Block at a time (Step 1);
 // the palette Block button disables while a Block exists.
 
@@ -16,11 +17,11 @@ import { createViewport } from "./three/scene.js";
 import { HMBlockPhysicsCore } from "./physics/block-core.js";
 import { BLOCK_PHYSICS_PARAMS, DEFAULT_BLOCK_INPUT } from "./physics/parameters.js";
 import { createWorld, worldToInput } from "./environment/world.js";
-import { initParts, addPart, resetSlots, stagedMassReport, HM1CYL_CONFIG } from "./builder/parts.js";
+import { initParts, addPart, resetSlots, stagedMassReport, FOUNDATION_CONFIG } from "./builder/parts.js";
 import { initBuilderDrag } from "./builder/drag.js";
 import { initInspectorControls, selectBuilderPart } from "./builder/inspector.js";
 
-appState.world = createWorld("AUNGPAN");
+appState.world = createWorld(); // Phase 1 world default: STANDARD 101.325 kPa (AUNGPAN stays a preset only)
 appState.uiState.viewMode = "solid"; // builder view: solid casting (workbench default stays xray)
 createViewport();
 appState.blockRoot.name = "HM_BUILDER_ROOT";
@@ -45,25 +46,28 @@ function updateBlockPhysics() {
   if (!hasBlock) {
     el("blkDisp").textContent = "—";
     el("blkOilP").textContent = "—";
-    el("blkHeat").textContent = "—";
+    el("blkSf").textContent = "—";
     return;
   }
   const out = core.getLastOutput();
   const fs = out.fluid_state;
   if (!fs) return;
+  const ss = out.structural_state;
   el("blkDisp").textContent = `${blockDisplacementL?.toFixed(3) ?? "—"} L`;
   el("blkOilP").textContent = `${fs.oil_pressure_front_bar} / ${fs.oil_pressure_rear_bar} bar`;
-  el("blkHeat").textContent = `${fs.heat_rejected_kW} kW`;
+  // Heat rejected is DELETED in Phase 1 — this card shows SF now.
+  el("blkSf").textContent = `SF ${ss.safety_factor} • ${ss.peak_firing_force_kN} kN`;
 }
 
 function setBlockContext() {
   const mr = stagedMassReport();
   blockDisplacementL = mr.displacement_L;
   core.setContext({
-    config: HM1CYL_CONFIG,
+    config: FOUNDATION_CONFIG,
     massReport: mr,
-    material: METAL_MATERIALS[HM1CYL_CONFIG.material],
-    params: BLOCK_PHYSICS_PARAMS
+    material: METAL_MATERIALS[FOUNDATION_CONFIG.material],
+    params: BLOCK_PHYSICS_PARAMS,
+    world: appState.world
   });
   core.step(0.016);
   updateBlockPhysics();

@@ -28,10 +28,10 @@ function displacement_L(cfg) {
   return (cfg.cylCount * Math.PI * Math.pow(cfg.bore / 1000, 2) * (cfg.stroke / 1000)) / 4 * 1000;
 }
 
-let world = createWorld("AUNGPAN");
-// Default engine is the HMTECH-1CYL (Han, 2026-12-09) — the 1-cylinder
-// Twin block is the engine under test.
-const DEFAULT_PRESET = REAL_ENGINE_PRESETS.find((p) => p.key === "hm_1cyl");
+let world = createWorld(); // Phase 1 world default: STANDARD 101.325 kPa (AUNGPAN stays a preset only)
+// Default engine is Phase 1's generic config — Custom_Foundation_1Cyl
+// 84x86 (Twin-independence: no Twin values on this page).
+const DEFAULT_PRESET = REAL_ENGINE_PRESETS.find((p) => p.key === "custom_foundation_1cyl");
 let config = sanitizeConfig(DEFAULT_PRESET.config);
 let simRunning = true;
 
@@ -49,7 +49,8 @@ function applyConfig(cfg) {
       dry_mass_kg: null, wet_mass_kg: null, cg_mm: null, inertia_kg_m2: null
     },
     material: METAL_MATERIALS[config.material],
-    params: BLOCK_PHYSICS_PARAMS
+    params: BLOCK_PHYSICS_PARAMS,
+    world
   });
   el("benchEngineBadge").textContent = config.engine_name.replace(/_/g, " ").slice(0, 18);
   el("benchDisp").textContent = `${displacement_L(config).toFixed(3)} L`;
@@ -93,11 +94,14 @@ function renderPhysics() {
   const fs = out.fluid_state, ts = out.thermal_state, ss = out.structural_state;
   el("benchOilP").textContent = `${fs.oil_pressure_front_bar} / ${fs.oil_pressure_rear_bar} bar`;
   el("benchOilQ").textContent = `${fs.oil_flow_Lmin} L/min • ${fs.oil_viscosity_mPas} cP`;
-  el("benchWatQ").textContent = `${fs.coolant_flow_Lmin} L/min • +${(fs.coolant_outlet_C - fs.coolant_inlet_C).toFixed(1)} °C`;
-  el("benchTemp").textContent = `${ts.liner_temp_C}° / ${ts.deck_temp_C} °C`;
+  el("benchWatQ").textContent = fs.coolant_leak_Lmin > 0
+    ? `LEAK ${fs.coolant_leak_Lmin} L/min` : `${fs.coolant_flow_Lmin} L/min @ ${fs.coolant_press_bar} bar`;
+  el("benchTemp").textContent = `${core.input.coolant_temp_C}° / ${core.input.oil_temp_C} °C`;
   el("benchExp").textContent = `+${ts.bore_expansion_um} µm`;
   el("benchSf").textContent = `${ss.peak_firing_force_kN} kN • SF ${ss.safety_factor}`;
-  el("benchHeat").textContent = `${fs.heat_rejected_kW} kW • Re ${fs.reynolds_oil}`;
+  // Heat rejected / Reynolds / deck temps are DELETED in Phase 1 —
+  // this card now shows structural status + damage instead.
+  el("benchHeat").textContent = `${ss.status} • ${ss.damage_pct}% dmg`;
   renderSockets();
 }
 
@@ -118,15 +122,17 @@ el("benchEngineSel").addEventListener("change", (e) => {
 
 el("benchWorldSel").addEventListener("change", (e) => {
   world = createWorld(e.target.value);
+  core.setContext({ world });
   core.pushInput(worldToInput(world));
   renderWorld();
   renderPhysics();
 });
 
+// Phase 1 simInput sliders — no load_pct, no vibration toggle.
 [["benchInRpm", "rpm", "benchLblRpm", (v) => `${Math.round(v)}`],
- ["benchInLoad", "load_pct", "benchLblLoad", (v) => `${Math.round(v)}%`],
- ["benchInPmax", "combustion_peak_bar", "benchLblPmax", (v) => `${Math.round(v)} bar`],
- ["benchInTcool", "coolant_inlet_C", "benchLblTcool", (v) => `${Math.round(v)} °C`],
+ ["benchInPmax", "peak_press_bar", "benchLblPmax", (v) => `${Math.round(v)} bar`],
+ ["benchInCpress", "coolant_press_bar", "benchLblCpress", (v) => `${Number(v).toFixed(1)} bar`],
+ ["benchInTcool", "coolant_temp_C", "benchLblTcool", (v) => `${Math.round(v)} °C`],
  ["benchInToil", "oil_temp_C", "benchLblToil", (v) => `${Math.round(v)} °C`]].forEach(([domId, key, lblId, fmt]) => {
   el(domId).addEventListener("input", (e) => {
     core.input[key] = Number(e.target.value);
@@ -134,7 +140,6 @@ el("benchWorldSel").addEventListener("change", (e) => {
     if (!simRunning) stepAndRender(0.016);
   });
 });
-el("benchInVib").addEventListener("change", (e) => { core.input.vibration_on = e.target.checked; });
 
 el("benchRunBtn").addEventListener("click", () => {
   simRunning = !simRunning;

@@ -125,8 +125,8 @@
       <div class="form-row">
         <span class="field-lbl">World Preset</span>
         <select id="benchWorldSel">
-          <option value="AUNGPAN" selected>Aungpan — 86.8 kPa</option>
-          <option value="STANDARD">Standard — 101.325 kPa</option>
+          <option value="AUNGPAN">Aungpan — 86.8 kPa</option>
+          <option value="STANDARD" selected>Standard — 101.325 kPa</option>
         </select>
       </div>
       <div class="kpi-grid cols3">
@@ -152,24 +152,23 @@
         <input type="range" id="benchInRpm" min="0" max="7500" step="50" value="2200" />
       </div>
       <div class="form-row">
-        <span class="field-lbl">Engine Load (<span class="mono" id="benchLblLoad">65%</span>)</span>
-        <input type="range" id="benchInLoad" min="0" max="100" step="1" value="65" />
+        <span class="field-lbl">Peak Cyl Press (<span class="mono" id="benchLblPmax">95 bar</span>)</span>
+        <input type="range" id="benchInPmax" min="15" max="260" step="5" value="95" />
       </div>
       <div class="form-row">
-        <span class="field-lbl">Peak Cyl Press (<span class="mono" id="benchLblPmax">115 bar</span>)</span>
-        <input type="range" id="benchInPmax" min="15" max="220" step="5" value="115" />
+        <span class="field-lbl">Coolant Press (<span class="mono" id="benchLblCpress">1.2 bar</span>)</span>
+        <input type="range" id="benchInCpress" min="0" max="3.0" step="0.1" value="1.2" />
       </div>
       <div class="form-row">
-        <span class="field-lbl">Coolant Inlet (<span class="mono" id="benchLblTcool">82 °C</span>)</span>
-        <input type="range" id="benchInTcool" min="20" max="115" step="1" value="82" />
+        <span class="field-lbl">Coolant Inlet (<span class="mono" id="benchLblTcool">86 °C</span>)</span>
+        <input type="range" id="benchInTcool" min="20" max="115" step="1" value="86" />
       </div>
       <div class="form-row">
-        <span class="field-lbl">Oil Temp (<span class="mono" id="benchLblToil">95 °C</span>)</span>
-        <input type="range" id="benchInToil" min="20" max="140" step="1" value="95" />
+        <span class="field-lbl">Oil Temp (<span class="mono" id="benchLblToil">94 °C</span>)</span>
+        <input type="range" id="benchInToil" min="20" max="140" step="1" value="94" />
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button class="btn btn-green active" id="benchRunBtn">⏸ Sim: ON</button>
-        <label style="font-size:12px;color:var(--text-sec);"><input type="checkbox" id="benchInVib" checked /> Firing-pulse vibration</label>
       </div>
     </section>
 
@@ -180,11 +179,11 @@
       <div class="kpi-grid">
         <div class="kpi-card"><div class="k-lbl">Oil Press (Front / Rear)</div><div class="k-val" style="color:var(--orange)" id="benchOilP">--</div></div>
         <div class="kpi-card"><div class="k-lbl">Oil Flow / Visc</div><div class="k-val" style="color:var(--orange)" id="benchOilQ">--</div></div>
-        <div class="kpi-card"><div class="k-lbl">Coolant Flow / ΔT</div><div class="k-val" style="color:var(--cyan)" id="benchWatQ">--</div></div>
-        <div class="kpi-card"><div class="k-lbl">Liner / Deck Temp</div><div class="k-val" style="color:#fb7185" id="benchTemp">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Coolant Flow / Press</div><div class="k-val" style="color:var(--cyan)" id="benchWatQ">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Coolant / Oil Temp</div><div class="k-val" style="color:#fb7185" id="benchTemp">--</div></div>
         <div class="kpi-card"><div class="k-lbl">Bore Thermal ΔD</div><div class="k-val" id="benchExp">--</div></div>
         <div class="kpi-card"><div class="k-lbl">Main Web Load / SF</div><div class="k-val" style="color:var(--green)" id="benchSf">--</div></div>
-        <div class="kpi-card"><div class="k-lbl">Heat Rejected / Re_oil</div><div class="k-val" id="benchHeat">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Status / Damage</div><div class="k-val" id="benchHeat">--</div></div>
         <div class="kpi-card"><div class="k-lbl">Displacement</div><div class="k-val" id="benchDisp">--</div><div class="k-sub">from config, pure maths</div></div>
       </div>
     </section>

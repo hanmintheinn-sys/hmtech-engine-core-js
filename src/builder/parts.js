@@ -1,17 +1,19 @@
 // src/builder/parts.js — Palette part factories for the HM Builder (Step 1).
-// Every part comes from the HMTECH-1CYL preset ONLY — never an invented dim.
+// Every part comes from the Phase 1 generic default config
+// (Custom_Foundation_1Cyl 84x86) ONLY — never an invented dim.
 //
-// How: the 1-cyl block is built ONCE, off-scene, into a staging group
-// (ensureStaged). Palette adds CLONE staged meshes, so every part carries
-// the builder's exact geometry (shared geometry/material — clones are
-// cheap, and removing a part never disposes staging geometry). The Block
-// add clones the whole staged block; single parts clone one staged mesh
-// (Bolt = shank + head). The Balancer shaft has no builder mesh — it is
-// built from MEASURED staged geometry: length = staged tunnel bbox
-// (129 mm), journal Ø = balBoreD − 4 (24 mm — the builder's balancer
-// bush inner Ø: bbGeo inner = bInR − 2.0 wall, block-builder.js §4D),
-// at the staged tunnel position (0, bal1Y, bal1Z). The eccentric lobe is
-// NOT modelled (Twin value exists, no geometry spec in the builder — GAP).
+// How: the foundation block is built ONCE, off-scene, into a staging
+// group (ensureStaged). The Block add clones the whole staged block.
+// Liner / Main Cap come from src/geometry/part-generators.js (Phase 1
+// builds them as separate parts, not block geometry) with the staged
+// blockMeta's linerLen. Mount Pad clones the staged MountPad_L mesh.
+// Bolt is a shank + head pair (old builder's mount-bolt dims: shank
+// r4.8, head r8.2). The Balancer shaft has no builder mesh when the
+// default config has balancerMode "na": it is built from the staged
+// blockMeta (length = totalLenX − 8, the Phase 1 tunnel length;
+// journal Ø = balBoreD − 4) at (0, bal1Y, bal1Z); when a preset WITH a
+// balancer tunnel is staged, the tunnel bbox is measured instead.
+// The eccentric lobe is NOT modelled (no geometry spec — GAP).
 //
 // Names are unique per kind (Block_1, Liner_1, ...). Kind follows the
 // pick.js name rule (classifyPart): MountPad_1 is a SOCKET (mount boss),
@@ -21,10 +23,12 @@
 import * as THREE from "three";
 import { appState } from "../state.js";
 import { buildEngineBlockFoundation } from "../geometry/block-builder.js";
+import { buildLinerMesh, buildMainCapMesh } from "../geometry/part-generators.js";
 import { REAL_ENGINE_PRESETS } from "../config/presets.js";
 
-export const HM1CYL_CONFIG =
-  REAL_ENGINE_PRESETS.find((p) => p.key === "hm_1cyl").config;
+// Phase 1 generic default (84x86). Twin-independence: no Twin values.
+export const FOUNDATION_CONFIG =
+  REAL_ENGINE_PRESETS.find((p) => p.key === "custom_foundation_1cyl").config;
 
 // Steel (same values as the builder's linerMat, block-builder.js §4).
 const STEEL_MAT = new THREE.MeshStandardMaterial({
@@ -34,11 +38,11 @@ const STEEL_MAT = new THREE.MeshStandardMaterial({
 const LAYER_NAMES = ["casting", "liners", "caps", "bolts"];
 const PALETTE = {
   block: { name: "Block", layer: "all" },
-  liner: { name: "Liner", layer: "liners", source: "Bank_Inline_Cylinder_Liner_1" },
-  cap: { name: "MainCap", layer: "caps", source: "Main_Bearing_Cap_1" },
+  liner: { name: "Liner", layer: "liners" },
+  cap: { name: "MainCap", layer: "caps" },
   balancer: { name: "Balancer", layer: "liners" },
-  bolt: { name: "Bolt", layer: "bolts", sources: ["EngineMount_Bolt_NegZ_1", "EngineMount_BoltHead_NegZ_1"] },
-  mount: { name: "MountPad", layer: "casting", source: "EngineMount_Boss_NegZ" }
+  bolt: { name: "Bolt", layer: "bolts" },
+  mount: { name: "MountPad", layer: "casting", source: "MountPad_L" }
 };
 
 const COUNTERS = { block: 0, liner: 0, cap: 0, balancer: 0, bolt: 0, mount: 0 };
@@ -59,19 +63,20 @@ export function initParts(sceneRoot) {
 
 export function resetSlots() { slotIdx = 0; }
 
-// The staged 1-cyl block: built once, detached, never added to the scene.
-// Clones (not the staging meshes) go into the scene.
+// The staged foundation block: built once, detached, never added to the
+// scene. Clones (not the staging meshes) go into the scene. Pedestals are
+// skipped here (the staging group has no parent — see block-builder.js).
 export function ensureStaged() {
   if (staged) return staged;
   const group = new THREE.Group();
-  group.name = "STAGED_HM_1CYL";
+  group.name = "STAGED_FOUNDATION_1CYL";
   const prevRoot = appState.blockRoot;
   appState.blockRoot = group;
-  const st = buildEngineBlockFoundation(HM1CYL_CONFIG);
+  const st = buildEngineBlockFoundation(FOUNDATION_CONFIG);
   appState.blockRoot = prevRoot;
   const byName = new Map();
   group.traverse((c) => { if (c.name && !byName.has(c.name)) byName.set(c.name, c); });
-  staged = { group, massReport: st.massReport, mounts: st.mounts, byName };
+  staged = { group, massReport: st.massReport, mounts: st.mounts, byName, blockMeta: st.blockMeta };
   return staged;
 }
 
@@ -109,19 +114,42 @@ function cloneMesh(name) {
   return src.clone();
 }
 
-// Balancer shaft: no builder mesh exists. Length measured from the staged
-// tunnel bbox; journal Ø = balBoreD − 4 (bush inner Ø); at the tunnel pos.
+// Balancer shaft: no builder mesh exists in the default config
+// (balancerMode "na" — no tunnel). Length from the staged blockMeta
+// (totalLenX − 8, the Phase 1 tunnel length) at (0, bal1Y, bal1Z);
+// when a tunnel IS staged, its bbox is measured instead.
+// Journal Ø = balBoreD − 4.
 function createBalancerShaft() {
   const s = ensureStaged();
   const tunnel = s.byName.get("Balancer_1_Tunnel");
-  const tBox = new THREE.Box3().setFromObject(tunnel);
-  const len = tBox.max.x - tBox.min.x;
-  const dia = HM1CYL_CONFIG.balBoreD - 4;
+  let len, pos;
+  if (tunnel) {
+    const tBox = new THREE.Box3().setFromObject(tunnel);
+    len = tBox.max.x - tBox.min.x;
+    pos = tunnel.position.clone();
+  } else {
+    len = s.blockMeta.totalLenX - 8;
+    pos = new THREE.Vector3(0, FOUNDATION_CONFIG.bal1Y, FOUNDATION_CONFIG.bal1Z);
+  }
+  const dia = FOUNDATION_CONFIG.balBoreD - 4;
   const mesh = new THREE.Mesh(
     new THREE.CylinderGeometry(dia / 2, dia / 2, len, 18), STEEL_MAT);
   mesh.rotation.z = Math.PI / 2; // cylinder axis Y -> X (crank axis)
-  mesh.position.copy(tunnel.position);
+  mesh.position.copy(pos);
   return mesh;
+}
+
+// Palette bolt: shank + head (old builder's mount-bolt dims).
+function createBolt() {
+  const root = new THREE.Group();
+  const shank = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 16, 10), STEEL_MAT);
+  shank.position.y = 8;
+  shank.name = "Bolt_Shank";
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.2, 7.5, 6), STEEL_MAT);
+  head.position.y = 19.75;
+  head.name = "Bolt_Head";
+  root.add(shank, head);
+  return root;
 }
 
 export function addPart(kind, sceneRoot) {
@@ -141,8 +169,11 @@ export function addPart(kind, sceneRoot) {
   if (kind === "balancer") {
     root = createBalancerShaft();
   } else if (kind === "bolt") {
-    root = new THREE.Group();
-    for (const src of spec.sources) root.add(cloneMesh(src));
+    root = createBolt();
+  } else if (kind === "liner") {
+    root = buildLinerMesh(FOUNDATION_CONFIG, ensureStaged().blockMeta.boreSockets[0].linerLen);
+  } else if (kind === "cap") {
+    root = buildMainCapMesh(FOUNDATION_CONFIG);
   } else {
     root = cloneMesh(spec.source);
   }

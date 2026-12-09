@@ -6,9 +6,9 @@ export * from "./grades.js";
 export * from "./sanitize.js";
 export * from "./parse.js";
 import { REAL_ENGINE_PRESETS } from "./presets.js";
-// Default engine is the HMTECH-1CYL (Han, 2026-12-09: "1 cylinder block
-// လုပ်ထား") — the 1-cylinder Twin block is the engine under test; the
-// other presets stay one click away.
+// Default engine is Phase 1's own generic config — Custom_Foundation_1Cyl
+// 84x86 (Han, binding: Twin-independence — NO Twin 78x62, NO balancer
+// "single", NO AUNGPAN default). The other presets stay one click away.
 export const DEFAULT_CONFIG = structuredClone(
-  REAL_ENGINE_PRESETS.find((p) => p.key === "hm_1cyl").config
+  REAL_ENGINE_PRESETS.find((p) => p.key === "custom_foundation_1cyl").config
 );

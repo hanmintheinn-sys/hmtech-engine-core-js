@@ -10,6 +10,7 @@ import { DEFAULT_CONFIG } from "./config/index.js";
 
 export const appState = {
   activeConfig: structuredClone(DEFAULT_CONFIG),
+  mode: "select", // Phase 1 topbar mode: select | drill | bolt | connect | caliper (measure) — set by the workbench mode buttons; drill/bolt behaviours land in Part 4
   world: null, // the physics world / sandbox (src/environment/world.js)
 uiState: {
   viewMode: "xray",
@@ -46,5 +47,5 @@ buildState: {
   selectedPart: null, // { mesh, name, layer, kind } — click selection (src/three/pick.js)
   partScales: {}, // part name -> { x, y, z } view scales, re-applied after rebuild
   pickHelper: null, // cyan BoxHelper framing the selected part
-  tilt: { angleDeg: 0 } // mount-tilt TEST angle (user input, deg) — src/three/tilt.js
+  mountState: null // live mount body + bolted mounts (src/physics/mounts.js) — built by main.js rebuild()
 };

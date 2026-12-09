@@ -1,12 +1,13 @@
-// src/main.js — app wiring + boot (1KD-FTV default, X-Ray Flow view).
+// src/main.js — app wiring + boot (Custom Foundation 1Cyl default, X-Ray Flow view).
 // Wiring: createViewport -> physics core -> cutaway/caliper -> UI bindings
-// -> rebuild(1KD) -> focus -> render loop. The render loop pauses the
+// -> rebuild(Custom 1Cyl) -> focus -> render loop. The render loop pauses the
 // physics step when the tab is hidden (document.hidden, basis behaviour).
 // rebuild() is the single post-build sequence the basis did at the end of
 // buildEngineBlockFoundation: static readouts + physics step + animation +
 // telemetry. Home deep-links (workbench.html#tabPhysics etc.) activate the
 // matching panel tab at boot.
 
+import * as THREE from "three";
 import { el, clamp } from "./utils.js";
 import { appState } from "./state.js";
 import { METAL_MATERIALS } from "./materials/index.js";
@@ -18,34 +19,83 @@ import { focusBlock } from "./three/view-tools.js";
 import { buildEngineBlockFoundation } from "./geometry/block-builder.js";
 import { HMBlockPhysicsCore } from "./physics/block-core.js";
 import { BLOCK_PHYSICS_PARAMS, DEFAULT_BLOCK_INPUT } from "./physics/parameters.js";
+import { worldState } from "./physics/world-state.js";
 import { createWorld, worldToInput } from "./environment/world.js";
 import { drive3DAnimation } from "./animation/flow.js";
 import { updateAllStaticReadouts, syncFormFromConfig, updateLiveTelemetryUI, syncWorldUI, syncMountUI } from "./ui/readouts.js";
-import { applyMountTilt } from "./three/tilt.js";
 import { initUI } from "./ui/bindings.js";
+import { installFoundationBridge } from "./ui/bridge.js";
+import { initConnectMode, redrawLinks, syncLinkLines } from "./ui/connect.js";
 import { showToast } from "./ui/toast.js";
 
 function driveAndTelemetry(dt = 0.016) {
   const core = appState.physicsCore;
   const output = core.getLastOutput();
-  drive3DAnimation({ dt, time: core.time, output, input: core.input });
+  syncBlockPose(); // floor-relative pose (Part 3) — see below
+  syncLinkLines(); // socket-link lines follow the block pose
+  drive3DAnimation({ dt, time: core.time, output, input: core.input, params: BLOCK_PHYSICS_PARAMS.phase1 });
   updateLiveTelemetryUI(output, core.input);
+}
+
+// FLOOR-RELATIVE POSE (Part 3 — closes the Part 2 pose gap): the
+// workbench scene is floor-frame, so blockRoot.position IS the stepped
+// body position (crank height above floorY) and rotation.x is the
+// stepped roll. Fall / tilt / sag are now VISIBLE. The crank-at-origin
+// Option-A frame is kept for EXPORTS only (export.js clones the
+// layers, never blockRoot, so exports re-centre on the crank).
+export function syncBlockPose() {
+  if (appState.mountState?.body) {
+    const b = appState.mountState.body;
+    appState.blockRoot.position.set(b.position.x, b.position.y, b.position.z);
+    appState.blockRoot.rotation.x = b.rotation.x;
+  }
+}
+
+// Build the mount state for a fresh build: a detached body in FLOOR
+// coordinates (crank at nominalCrankY above floorY), both mounts bolted
+// (Phase 1 boot state), caps bolted, liner seated. localBottomY comes
+// from the built block's own bbox (lowest mesh point vs the crank) —
+// measured in the LOCAL frame (world bbox minus the root's current
+// floor pose, so a re-rebuild after a fall still measures correctly).
+function buildMountState(st) {
+  const bm = st.blockMeta;
+  const box = new THREE.Box3().setFromObject(appState.blockRoot);
+  const localBottomY = box.isEmpty() ? -bm.skirtDepth : box.min.y - appState.blockRoot.position.y;
+  return {
+    body: {
+      position: { x: 0, y: bm.nominalCrankY, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      vel: { x: 0, y: 0, z: 0 },
+      rotVel: { x: 0, y: 0, z: 0 },
+      localBottomY,
+      grounded: false,
+      dragging: false
+    },
+    boltedMounts: bm.mountSockets.map((s) => ({ side: s.localPos.z < 0 ? -1 : 1, z: s.localPos.z })),
+    boltedCaps: bm.capSockets.length,
+    hasSeatedWetLiner: true,
+    blockMeta: bm
+  };
 }
 
 function rebuild(cfgInput) {
   const st = buildEngineBlockFoundation(cfgInput);
+  appState.mountState = buildMountState(st);
   appState.physicsCore.setContext({
     config: appState.activeConfig,
     massReport: st.massReport,
     material: METAL_MATERIALS[appState.activeConfig.material],
-    params: BLOCK_PHYSICS_PARAMS
+    params: BLOCK_PHYSICS_PARAMS,
+    world: appState.world,
+    worldState,
+    mountState: appState.mountState
   });
   updateAllStaticReadouts();
   reapplyPartScales(); // stored part scales survive the rebuild (by name)
   syncMountUI(); // mounts + gravity moment + heavy side for the new build
-  applyMountTilt(appState.tilt.angleDeg); // re-apply the test angle about the new axis
   appState.physicsCore.step(0.016);
-  driveAndTelemetry(0.016);
+  driveAndTelemetry(0.016); // applies the floor-relative pose to blockRoot
+  redrawLinks(); // socket-link lines re-drawn onto the new seats
   return st;
 }
 
@@ -72,18 +122,20 @@ function renderLoop(now) {
   const dt = clamp((now - lastMs) / 1000, 0.001, 0.05);
   lastMs = now;
   if (appState.uiState.simRunning && !document.hidden) {
-    appState.physicsCore.step(dt);
+    appState.physicsCore.step(dt, now);
     driveAndTelemetry(dt);
   }
   appState.orbit.update();
   appState.renderer.render(appState.scene, appState.camera);
 }
 
-// Boot with Toyota 1KD-FTV 3.0L CRDi I4 (Closed Deck, Dual Balancers, Oil Jets, X-Ray Flow View)
-// The physics world (sandbox) is AUNGPAN by default; its ambient fills the
-// core's input packet across the world boundary. The core holds no
-// parameters of its own — BLOCK_PHYSICS_PARAMS is handed in via setContext.
-appState.world = createWorld("AUNGPAN");
+// Boot with the Phase 1 generic default — Custom_Foundation_1Cyl 84x86
+// (Closed Deck, X-Ray Flow View). Twin-independence: no Twin values.
+// The physics world (sandbox) defaults to STANDARD (createWorld() with
+// no argument); its ambient fills the core's input packet across the
+// world boundary. The core holds no parameters of its own —
+// BLOCK_PHYSICS_PARAMS is handed in via setContext.
+appState.world = createWorld();
 createViewport();
 appState.physicsCore = new HMBlockPhysicsCore({
   params: BLOCK_PHYSICS_PARAMS,
@@ -92,7 +144,23 @@ appState.physicsCore = new HMBlockPhysicsCore({
 initCutaway();
 initCaliper();
 initPicker(); // click a part / joint / socket on the 3D model -> inspector
+initConnectMode(); // Connect mode: click socket A, click socket B, link (Part 3)
 initUI({ rebuild, driveAndTelemetry });
+// Phase 1 bridge (HMFoundationEnv) — merged in Part 3: it now covers
+// the old HMBlockPhysicsCore bridge's methods too (COORDINATE_STANDARD,
+// loadEngineConfig, getFoundationHardpoints, getMassAndInertia), so the
+// old bridge is retired; see src/ui/bridge.js.
+installFoundationBridge({
+  getCore: () => appState.physicsCore,
+  getWorld: () => appState.world,
+  getWorldState: () => worldState,
+  getConfig: () => appState.activeConfig,
+  getMountState: () => appState.mountState,
+  getBuildState: () => appState.buildState,
+  syncForm: (parsed) => syncFormFromConfig(parsed),
+  drive: (dt) => driveAndTelemetry(dt),
+  rebuild
+});
 syncFormFromConfig(appState.activeConfig);
 rebuild(appState.activeConfig);
 syncWorldUI();

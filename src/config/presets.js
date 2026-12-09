@@ -1,13 +1,35 @@
-// src/config/presets.js — 6 real-engine presets (basis §2).
-// 1KD-FTV is the default (first entry). The other 5 presets are copied EXACTLY.
-// HMTECH-1CYL carries Twin corrections F1/F2 (see inline comments); everything
-// else in that preset is as in the basis. Twin-confirmed correct, kept as-is:
-// bore 78.0 / stroke 62.0, layout inline, cylCount 1, bankAngleDeg 0,
-// inBlockCam "na" (Twin is DOHC overhead cam). The remaining 1CYL block dims
-// are Twin GAP / block-owned — graded in src/config/grades.js, never cited
-// as Twin values.
+// src/config/presets.js — 5 basis presets + the Phase 1 generic default.
+// Phase 1 (2026-12-09) deleted all hardcoded presets; the refactor keeps
+// the basis presets as the built-in source (external JSON stays the other
+// pipeline). Twin-independence (Han, binding): NO Twin values here — the
+// default is Phase 1's OWN generic config (Custom_Foundation_1Cyl 84x86,
+// balancer "na", cast_iron_gg25); the former hm_1cyl Twin preset is REMOVED.
+// The 5 basis presets are copied EXACTLY from the old basis.
 
 export const REAL_ENGINE_PRESETS = [
+  {
+    key: "custom_foundation_1cyl", label: "Custom Foundation 1Cyl", sub: "84×86mm • Phase 1 generic default",
+    config: {
+      // Phase 1 default config, quoted verbatim (hm_block_foundation_
+      // phase1_0_ohkp.html lines 722-758). engine_name mirrors
+      // config_name: our readouts/bench/export read engine_name.
+      config_name: "Custom_Foundation_1Cyl",
+      engine_name: "Custom_Foundation_1Cyl",
+      layout: "inline", cylCount: 1, bankAngleDeg: 90, bankOffsetX: 20,
+      bore: 84, stroke: 86, boreSpacing: 96, deckHeight: 215,
+      skirtDepth: 62, mainBore: 56, wallThick: 10, webThick: 18,
+      jacketGap: 10, jacketDepthPct: 78, deckStyle: "closed_deck",
+      sideRibs: true, material: "cast_iron_gg25",
+      mainBoltStyle: "4bolt", headBoltsPerCyl: 4,
+      inBlockCam: "na", camY: 95, camZ: -62, camBoreD: 44, camLifterBosses: false,
+      balancerMode: "na",
+      balBoreD: 32, bal1Y: 22, bal1Z: -76, bal2Y: 36, bal2Z: 76,
+      oilMainY: 58, oilMainZ: -64, oilMainD: 12, oilFilterSide: -1, oilSquirters: true,
+      linerType: "wet_liner", linerThick: 5.0, linerFlangeT: 6.0,
+      linerPressUm: 25, linerSeals: true, linerSealCount: 2, linerFireRing: true,
+      waterInletD: 36, freezePlugD: 34, xrayOpac: 0.28
+    }
+  },
   {
     key: "1kd_ftv", label: "Toyota 1KD-FTV", sub: "3.0L I4 CRDi • Dual Bal",
     config: {
@@ -21,22 +43,6 @@ export const REAL_ENGINE_PRESETS = [
       balancerMode: "dual", balBoreD: 36, bal1Y: 28, bal1Z: -82, bal2Y: 52, bal2Z: 82,
       oilMainY: 68, oilMainZ: -70, oilMainD: 13, oilFilterSide: -1, oilSquirters: true,
       jacketDepthPct: 78, waterInletD: 36, freezePlugD: 34
-    }
-  },
-  {
-    key: "hm_1cyl", label: "HMTECH-1CYL", sub: "78×62mm Twin v1.1",
-    config: {
-      engine_name: "HMTECH_1CYL_Twin_v1_1",
-      layout: "inline", cylCount: 1, bankAngleDeg: 0, bankOffsetX: 0,
-      bore: 78.0, stroke: 62.0, boreSpacing: 88.0, deckHeight: 166.0,
-      skirtDepth: 48.0, mainBore: 40.0, wallThick: 9.0, jacketGap: 8.5, linerThick: 4.0,
-      deckStyle: "semi_closed", material: "cast_iron_gg25", // TWIN CORRECTION F1 (2026-12-09): basis said alu_a356_t6; Twin BLOCK is cast iron (GG25 class) — A356-T6 is the gasoline HEAD material, not the block.
-      mainBoltStyle: "4bolt", headBoltsPerCyl: 4,
-      inBlockCam: "na", camY: 75, camZ: -55, camBoreD: 36, camLifterBosses: false,
-      balancerMode: "single", // TWIN CORRECTION F2 (2026-12-09): basis said "na"; Twin balancer.json — count 1, single balance shaft, k_bal 0.50, counter-rotating at crank speed, eccentric radius 30 mm, gear 40/40 = 1.0. balBoreD/bal1Y/bal1Z kept as basis values (unchanged).
-      balBoreD: 28, bal1Y: 18, bal1Z: -64, bal2Y: 18, bal2Z: 64,
-      oilMainY: 46, oilMainZ: -56, oilMainD: 10, oilFilterSide: -1, oilSquirters: true,
-      jacketDepthPct: 75, waterInletD: 28, freezePlugD: 26
     }
   },
   {
@@ -104,4 +110,4 @@ export const REAL_ENGINE_PRESETS = [
 export function getPreset(key) {
   return REAL_ENGINE_PRESETS.find((p) => p.key === key) || null;
 }
-export const DEFAULT_PRESET_KEY = "1kd_ftv";
+export const DEFAULT_PRESET_KEY = "custom_foundation_1cyl";

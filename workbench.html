@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>HM ENGINE BLOCK FOUNDATION PRO — Real Physics, Multi-Cyl Parametric CAD &amp; Internal Flow Studio</title>
+  <title>HM FOUNDATION SANDBOX — Phase 1 Real Physics Sandbox &amp; Interactive CAD</title>
 
   <script type="importmap">
 {
@@ -102,6 +102,8 @@
     .btn-green  { background: var(--green-dim);  border-color: rgba(34,197,94,0.45);  color: var(--green); }
     .btn-danger { background: var(--red-dim);    border-color: rgba(239,68,68,0.45);  color: #f87171; }
     .btn-sm { padding: 3px 7px; font-size: 10.5px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    input:disabled, select:disabled { opacity: 0.55; }
     .btn-full { width: 100%; }
 
     input[type="number"], input[type="text"], select, textarea {
@@ -243,12 +245,22 @@
       <a href="index.html" class="btn btn-sm" title="Back to Home">⌂ Home</a>
       <div class="tb-group">
         <div class="brand">
-          <div class="brand-badge mono">BLK</div>
+          <div class="brand-badge mono">PH1</div>
           <div>
-            <div class="brand-name">HM ENGINE BLOCK FOUNDATION PRO</div>
-            <div class="brand-sub">Multi-Cyl CAD • In-Block Cam/Balancer • Real Oil/Water Flow • Physics Core</div>
+            <div class="brand-name">HM FOUNDATION SANDBOX</div>
+            <div class="brand-sub">Gravity • Atmosphere • Rigid-Body Sockets • Click-Drill Solver</div>
           </div>
         </div>
+        <button class="btn active" id="modeSelect" title="Select &amp; Drag-Drop Parts (1)">Drag/Edit</button>
+        <button class="btn" id="modeDrill" title="Click Block Surface to Drill Bolt Hole (2)">Drill Hole</button>
+        <button class="btn" id="modeBolt" title="Click Drilled Hole / Socket to Bolt or Unbolt (3)">Bolt/Unbolt</button>
+        <button class="btn" id="modeConnect" title="Connect Sockets with Gear / Chain / Belt (5)">Connect</button>
+        <button class="btn" id="modeCaliper" title="2-Point 3D Caliper (4)">Measure</button>
+        <select id="overlayModeSel" style="width:116px;" disabled title="Part 2: FEA stress / thermal overlay">
+          <option value="pbr" selected>PBR Metal</option>
+          <option value="stress">FEA Stress Map</option>
+          <option value="thermal">Thermal Map</option>
+        </select>
         <select id="viewModeSel" style="width:132px;" title="Block Casting Opacity Mode">
           <option value="solid">Solid Casting</option>
           <option value="xray" selected>X-Ray Flow View</option>
@@ -263,9 +275,10 @@
       </div>
 
       <div class="tb-group">
-        <span class="badge badge-cyan" id="worldBadge" title="Physics world — the engine runs inside this world">WORLD AUNGPAN</span>
+        <span class="badge badge-cyan" id="worldBadge" title="Physics world — the engine runs inside this world">WORLD STANDARD</span>
         <span class="badge badge-cyan">OPT-A: +X FRONT | -X BELL | +Y DECK | -Z IN | +Z EX</span>
-        <button class="btn btn-sm btn-green active" id="btnRunPhysicsTop">⏸ Sim: ON</button>
+        <button class="btn btn-sm btn-green active" id="btnSimToggle">Physics: ON</button>
+        <button class="btn btn-sm btn-orange" id="btnRepairReset" disabled title="Part 2: repair structure &amp; reset">Repair/Reset</button>
         <button class="btn btn-sm" id="btnFocusBlock">◎ Focus</button>
         <button class="btn btn-sm btn-cyan" id="btnTopExportGlb">↓ GLB (m)</button>
       </div>
@@ -274,15 +287,36 @@
     <!-- LEFT PANEL: CONFIG, GEOMETRY, CAM/BALANCER, GALLERIES & BOLTS -->
     <aside class="panel-left" id="panelLeft">
       <div class="pane-tabs">
+        <button class="pane-tab" data-left-tab="parts">Parts</button>
         <button class="pane-tab active" data-left-tab="arch">Block</button>
         <button class="pane-tab" data-left-tab="aux">Cam/Bal</button>
         <button class="pane-tab" data-left-tab="fluid">Oil/Water</button>
+        <button class="pane-tab" data-left-tab="liner">Liner/Drill</button>
         <button class="pane-tab" data-left-tab="presets">Engines</button>
       </div>
       <div class="pane-body">
+        <!-- TAB: PARTS (Phase 1) — add/remove physical parts; behaviours land in Part 3 -->
+        <div class="pane-section" id="tabParts">
+          <div class="sec-title"><span>Add / Remove Physical Parts</span><span class="mono">PHYSICS</span></div>
+          <div class="add-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
+            <button class="btn btn-sm btn-cyan" id="btnAddBlock" disabled title="Part 3: add engine block part">+ Engine Block</button>
+            <button class="btn btn-sm" id="btnAddLiner" disabled title="Part 3: add liner / sleeve part">+ Liner / Sleeve</button>
+            <button class="btn btn-sm" id="btnAddCap" disabled title="Part 3: add main cap part">+ Main Cap</button>
+            <button class="btn btn-sm" id="btnAddMount" disabled title="Part 3: add engine mount part">+ Engine Mount</button>
+            <button class="btn btn-sm btn-green" id="btnBoltAll" disabled title="Part 3: bolt &amp; torque all">Bolt &amp; Torque All</button>
+            <button class="btn btn-sm btn-danger" id="btnUnboltAll" disabled title="Part 3: unbolt all (drop)">Unbolt All (Drop!)</button>
+          </div>
+          <div class="sec-title"><span>Visible Inspection Layers</span></div>
+          <div class="layer-grid">
+            <label class="layer-chk"><input type="checkbox" id="vis_sockets" checked /> Socket Guides</label>
+          </div>
+          <div class="sec-title"><span>Active World Bodies (<span id="bodyCountBadge">0</span>)</span><span class="mono">CLICK TO EDIT</span></div>
+          <div id="partsListHost"></div>
+        </div>
+
         <!-- TAB 1: BLOCK ARCHITECTURE & METAL -->
         <div class="pane-section active" id="tabArch">
-          <div class="sec-title"><span>Cylinder Layout &amp; Architecture</span><span class="mono" id="dispBadge">0.00 L</span></div>
+          <div class="sec-title"><span>Cylinder Layout &amp; Architecture</span><span class="mono" id="dispBadge">0.48 L</span></div>
           <div class="form-row">
             <span class="field-lbl">Layout Type</span>
             <select id="cfg_layout">
@@ -293,7 +327,7 @@
           </div>
           <div class="form-row">
             <span class="field-lbl">Cylinders</span>
-            <input type="number" id="cfg_cylCount" min="1" max="12" step="1" value="4" />
+            <input type="number" id="cfg_cylCount" min="1" max="12" step="1" value="1" />
           </div>
           <div class="form-row" id="rowBankAngle">
             <span class="field-lbl">V-Bank Angle (°)</span>
@@ -301,24 +335,30 @@
           </div>
           <div class="form-row" id="rowBankOffset">
             <span class="field-lbl">Bank X-Stagger (mm)</span>
-            <input type="number" id="cfg_bankOffsetX" min="0" max="45" step="0.5" value="22" />
+            <input type="number" id="cfg_bankOffsetX" min="0" max="45" step="0.5" value="20" />
           </div>
 
           <div class="sec-title"><span>Core Dimensions (Option-A mm)</span><span class="mono">EXACT</span></div>
           <div class="form-row-3">
-            <div><span class="mini-lbl">Bore (mm)</span><input type="number" id="cfg_bore" min="35" max="165" step="0.5" value="96" /></div>
-            <div><span class="mini-lbl">Stroke (mm)</span><input type="number" id="cfg_stroke" min="30" max="180" step="0.5" value="103" /></div>
-            <div><span class="mini-lbl">Pitch X (mm)</span><input type="number" id="cfg_boreSpacing" min="45" max="200" step="0.5" value="108" /></div>
+            <div><span class="mini-lbl">Bore (mm)</span><input type="number" id="cfg_bore" min="35" max="160" step="0.5" value="84" /></div>
+            <div><span class="mini-lbl">Stroke (mm)</span><input type="number" id="cfg_stroke" min="30" max="180" step="0.5" value="86" /></div>
+            <div><span class="mini-lbl">Pitch X (mm)</span><input type="number" id="cfg_boreSpacing" min="45" max="200" step="0.5" value="96" /></div>
           </div>
           <div class="form-row-3">
-            <div><span class="mini-lbl">Deck Y (mm)</span><input type="number" id="cfg_deckHeight" min="100" max="420" step="1" value="256" /></div>
-            <div><span class="mini-lbl">Skirt -Y (mm)</span><input type="number" id="cfg_skirtDepth" min="25" max="140" step="1" value="76" /></div>
-            <div><span class="mini-lbl">Main Ø (mm)</span><input type="number" id="cfg_mainBore" min="28" max="120" step="0.5" value="66" /></div>
+            <div><span class="mini-lbl">Deck Y (mm)</span><input type="number" id="cfg_deckHeight" min="110" max="400" step="1" value="215" /></div>
+            <div><span class="mini-lbl">Skirt -Y (mm)</span><input type="number" id="cfg_skirtDepth" min="30" max="135" step="1" value="62" /></div>
+            <div><span class="mini-lbl">Main Ø (mm)</span><input type="number" id="cfg_mainBore" min="28" max="115" step="0.5" value="56" /></div>
           </div>
           <div class="form-row-3">
-            <div><span class="mini-lbl">Wall Z (mm)</span><input type="number" id="cfg_wallThick" min="6" max="28" step="0.5" value="11" /></div>
+            <div><span class="mini-lbl">Wall Z (mm)</span><input type="number" id="cfg_wallThick" min="4" max="28" step="0.5" value="10" /></div>
             <div><span class="mini-lbl">Jacket W (mm)</span><input type="number" id="cfg_jacketGap" min="4" max="24" step="0.5" value="10" /></div>
-            <div><span class="mini-lbl">Liner t (mm)</span><input type="number" id="cfg_linerThick" min="2" max="12" step="0.5" value="4.5" /></div>
+            <div><span class="mini-lbl">Liner t (mm)</span><input type="number" id="cfg_linerThick" min="1.5" max="14" step="0.5" value="5.0" /></div>
+          </div>
+
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Web t (mm)</span><input type="number" id="cfg_webThick" min="6" max="32" step="0.5" value="18" /></div>
+            <div><span class="mini-lbl">X-Ray Opac</span><input type="number" id="cfg_xrayOpac" min="0.06" max="1.0" step="0.04" value="0.28" /></div>
+            <div><span class="mini-lbl">&nbsp;</span><label class="layer-chk"><input type="checkbox" id="cfg_sideRibs" checked /> Side Ribs</label></div>
           </div>
 
           <div class="sec-title"><span>Deck, Skirt, Material &amp; Fasteners</span></div>
@@ -376,13 +416,6 @@
             <div class="kpi-card"><div class="k-lbl">Moment (block)</div><div class="k-val mono" id="mountMoment">--</div></div>
             <div class="kpi-card"><div class="k-lbl">Heavy Side</div><div class="k-val mono" id="mountHeavy">--</div></div>
           </div>
-          <div class="form-row">
-            <span class="field-lbl">Tilt Test (°)</span>
-            <input type="number" id="mountTiltAngle" min="-10" max="10" step="0.5" value="0" />
-          </div>
-          <div style="display:grid;grid-template-columns:1fr;gap:5px;margin-top:6px;">
-            <button class="btn btn-sm" id="mountTiltReset">↺ Tilt 0°</button>
-          </div>
         </div>
 
         <!-- TAB 2: IN-BLOCK CAMSHAFT & BALANCER SHAFTS -->
@@ -397,9 +430,9 @@
           </div>
           <div id="camFieldsBox">
             <div class="form-row-3">
-              <div><span class="mini-lbl">Cam Y (mm)</span><input type="number" id="cfg_camY" min="-60" max="260" step="1" value="112" /></div>
-              <div><span class="mini-lbl">Cam Z (mm)</span><input type="number" id="cfg_camZ" min="-160" max="160" step="1" value="-68" /></div>
-              <div><span class="mini-lbl">Bore Ø (mm)</span><input type="number" id="cfg_camBoreD" min="22" max="75" step="0.5" value="48" /></div>
+              <div><span class="mini-lbl">Cam Y (mm)</span><input type="number" id="cfg_camY" min="-60" max="260" step="1" value="95" /></div>
+              <div><span class="mini-lbl">Cam Z (mm)</span><input type="number" id="cfg_camZ" min="-160" max="160" step="1" value="-62" /></div>
+              <div><span class="mini-lbl">Bore Ø (mm)</span><input type="number" id="cfg_camBoreD" min="22" max="75" step="0.5" value="44" /></div>
             </div>
             <label class="layer-chk" style="margin-bottom:8px;"><input type="checkbox" id="cfg_camLifterBosses" checked /> Include Tappet/Lifter Guide Bosses</label>
           </div>
@@ -408,26 +441,26 @@
           <div class="form-row">
             <span class="field-lbl">Balancer Mode</span>
             <select id="cfg_balancerMode">
-              <option value="na">N/A (No Balance Shafts)</option>
+              <option value="na" selected>N/A (No Balance Shafts)</option>
               <option value="single">Single Balance Shaft</option>
-              <option value="dual" selected>Dual Counter-Rotating (Lanchester)</option>
+              <option value="dual">Dual Counter-Rotating (Lanchester)</option>
             </select>
           </div>
           <div id="balFieldsBox">
             <div class="form-row">
               <span class="field-lbl">Shaft Bore Ø (mm)</span>
-              <input type="number" id="cfg_balBoreD" min="18" max="65" step="0.5" value="36" />
+              <input type="number" id="cfg_balBoreD" min="18" max="65" step="0.5" value="32" />
             </div>
             <div class="mini-lbl" style="color:var(--cyan);margin-top:4px;">SHAFT #1 (INTAKE -Z SIDE)</div>
             <div class="form-row-3" style="grid-template-columns:1fr 1fr;">
-              <div><span class="mini-lbl">Bal 1 Y (mm)</span><input type="number" id="cfg_bal1Y" min="-95" max="180" step="1" value="28" /></div>
-              <div><span class="mini-lbl">Bal 1 Z (mm)</span><input type="number" id="cfg_bal1Z" min="-180" max="180" step="1" value="-82" /></div>
+              <div><span class="mini-lbl">Bal 1 Y (mm)</span><input type="number" id="cfg_bal1Y" min="-95" max="180" step="1" value="22" /></div>
+              <div><span class="mini-lbl">Bal 1 Z (mm)</span><input type="number" id="cfg_bal1Z" min="-180" max="180" step="1" value="-76" /></div>
             </div>
             <div id="bal2Group">
               <div class="mini-lbl" style="color:var(--orange);margin-top:4px;">SHAFT #2 (EXHAUST +Z SIDE)</div>
               <div class="form-row-3" style="grid-template-columns:1fr 1fr;">
-                <div><span class="mini-lbl">Bal 2 Y (mm)</span><input type="number" id="cfg_bal2Y" min="-95" max="180" step="1" value="52" /></div>
-                <div><span class="mini-lbl">Bal 2 Z (mm)</span><input type="number" id="cfg_bal2Z" min="-180" max="180" step="1" value="82" /></div>
+                <div><span class="mini-lbl">Bal 2 Y (mm)</span><input type="number" id="cfg_bal2Y" min="-95" max="180" step="1" value="36" /></div>
+                <div><span class="mini-lbl">Bal 2 Z (mm)</span><input type="number" id="cfg_bal2Z" min="-180" max="180" step="1" value="76" /></div>
               </div>
               <button class="btn btn-sm btn-full" id="btnMirrorBal" style="margin-bottom:8px;">⇄ Mirror Shaft 2 Symmetric to Shaft 1</button>
             </div>
@@ -441,9 +474,9 @@
         <div class="pane-section" id="tabFluid">
           <div class="sec-title"><span>Main Oil Gallery Circuit</span><span class="badge badge-orange">PRESSURE</span></div>
           <div class="form-row-3">
-            <div><span class="mini-lbl">Main Y (mm)</span><input type="number" id="cfg_oilMainY" min="-20" max="220" step="1" value="68" /></div>
-            <div><span class="mini-lbl">Main Z (mm)</span><input type="number" id="cfg_oilMainZ" min="-170" max="170" step="1" value="-70" /></div>
-            <div><span class="mini-lbl">Pipe Ø (mm)</span><input type="number" id="cfg_oilMainD" min="6" max="24" step="0.5" value="13" /></div>
+            <div><span class="mini-lbl">Main Y (mm)</span><input type="number" id="cfg_oilMainY" min="-20" max="220" step="1" value="58" /></div>
+            <div><span class="mini-lbl">Main Z (mm)</span><input type="number" id="cfg_oilMainZ" min="-170" max="170" step="1" value="-64" /></div>
+            <div><span class="mini-lbl">Pipe Ø (mm)</span><input type="number" id="cfg_oilMainD" min="6" max="24" step="0.5" value="12" /></div>
           </div>
           <div class="form-row">
             <span class="field-lbl">Oil Filter Pad Side</span>
@@ -479,6 +512,49 @@
           </div>
         </div>
 
+        <!-- TAB: LINER / DRILL (Phase 1) — sleeve spec live; drill solver lands in Part 3 -->
+        <div class="pane-section" id="tabLiner">
+          <div class="sec-title"><span>Cylinder Liner / Sleeve Spec</span><span class="badge badge-cyan" id="linerTypeBadge">WET LINER</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Sleeve / Liner Type</span>
+            <select id="cfg_linerType">
+              <option value="wet_liner" selected>Wet Liner (Direct Coolant Contact)</option>
+              <option value="dry_sleeve">Dry Sleeve (Parent Bore Press-Fit)</option>
+            </select>
+          </div>
+          <div class="form-row-3" style="grid-template-columns:1fr 1fr;">
+            <div><span class="mini-lbl">Flange t</span><input type="number" id="cfg_linerFlangeT" min="2" max="12" step="0.5" value="6.0" /></div>
+            <div><span class="mini-lbl">Press µm</span><input type="number" id="cfg_linerPressUm" min="0" max="80" step="5" value="25" /></div>
+          </div>
+          <label class="layer-chk" style="margin-bottom:6px;"><input type="checkbox" id="cfg_linerSeals" checked /> Viton Bottom O-Ring Seals</label>
+          <div class="form-row">
+            <span class="field-lbl">O-Ring Seal Count</span>
+            <select id="cfg_linerSealCount">
+              <option value="1">1 Seal Ring</option>
+              <option value="2" selected>2 Viton O-Rings (Standard)</option>
+              <option value="3">3 Heavy Diesel Seals</option>
+            </select>
+          </div>
+          <label class="layer-chk" style="margin-bottom:8px;"><input type="checkbox" id="cfg_linerFireRing" checked /> Top Copper Fire-Ring Seal</label>
+          <div class="sec-title"><span>Click-to-Drill Solver</span><span class="badge badge-orange">PART 3</span></div>
+          <div class="form-row-3">
+            <div>
+              <span class="mini-lbl">Thread</span>
+              <select id="drill_size" disabled title="Part 3: drill solver">
+                <option value="6">M6</option>
+                <option value="8">M8</option>
+                <option value="10" selected>M10</option>
+                <option value="12">M12</option>
+                <option value="14">M14</option>
+              </select>
+            </div>
+            <div><span class="mini-lbl">Depth (mm)</span><input type="number" id="drill_depth" min="8" max="65" step="2" value="24" disabled title="Part 3: drill solver" /></div>
+            <div><span class="mini-lbl">Torque Nm</span><input type="number" id="drill_torque" min="10" max="180" step="5" value="65" disabled title="Part 3: drill solver" /></div>
+          </div>
+          <div class="sec-title"><span>Drilled Holes (<span id="drilledCount">0</span>) &amp; Solver Log</span></div>
+          <div id="drillLogHost" style="max-height:185px;overflow-y:auto;"></div>
+        </div>
+
         <!-- TAB 4: REAL ENGINE PRESETS & JSON CONFIG READER -->
         <div class="pane-section" id="tabPresets">
           <div class="sec-title"><span>Real-World Engine Presets</span><span class="mono">6 REAL</span></div>
@@ -512,8 +588,27 @@
         <button class="btn btn-sm" data-view="bottom">-Y Mains</button>
       </div>
 
+      <div id="modeBanner" class="mono" style="position:absolute;top:44px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(6,9,15,0.88);border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:10.5px;">MODE: DRAG / EDIT</div>
+
+      <div id="linkForm" class="mono" style="display:none;position:absolute;top:70px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(6,9,15,0.92);border:1px solid var(--border);border-radius:4px;padding:8px 12px;font-size:11px;">
+        <span id="linkFormTitle">LINK</span>
+        <label>Kind <select id="linkKind"><option value="gear">gear</option><option value="chain">chain</option><option value="belt">belt</option></select></label>
+        <label>Teeth A <input id="linkTeethA" type="number" value="20" min="6" step="1" style="width:56px"></label>
+        <label>Teeth B <input id="linkTeethB" type="number" value="40" min="6" step="1" style="width:56px"></label>
+        <button class="btn btn-sm btn-green" id="btnLinkCreate">Create</button>
+        <button class="btn btn-sm" id="btnLinkCancel">Cancel</button>
+        <div id="linkStatus"></div>
+      </div>
+
+      <div id="linkInfo" class="mono" style="display:none;position:absolute;top:70px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(6,9,15,0.92);border:1px solid var(--orange);border-radius:4px;padding:8px 12px;font-size:11px;">
+        <span id="linkInfoText">—</span>
+        <button class="btn btn-sm btn-orange" id="btnLinkDelete">Delete</button>
+      </div>
+
       <div class="vp-hud-tr mono">
         MASS: <strong style="color:var(--green)" id="hudMass">0.0 kg</strong> |
+        SF: <strong style="color:var(--cyan)" id="hudSF">--</strong> |
+        STATE: <strong id="hudState">NOMINAL</strong> |
         TRIS: <strong style="color:var(--cyan)" id="hudTris">0</strong> |
         BBOX: <strong style="color:var(--orange)" id="hudBbox">0×0×0 mm</strong>
       </div>
@@ -521,11 +616,15 @@
       <div class="vp-hud-bl mono" id="hudLiveFlow">
         OIL: 0.0 bar • 0.0 L/min | WATER: 0.0 L/min • 85°C → 92°C | BORE ΔD: +0.0 µm
       </div>
+      <div class="vp-hud-bl mono" id="hudTelemetry" style="bottom:34px;">
+        g=9.81 m/s² | P_atm=101.3 kPa | ρ_air=1.17 kg/m³ | Mounting: Waiting...
+      </div>
 
       <div id="caliperHud" class="mono" style="display:none;position:absolute;top:44px;left:10px;z-index:12;background:rgba(6,9,15,0.92);border:1px solid var(--orange);color:var(--orange);padding:6px 10px;border-radius:4px;font-size:10.5px;"></div>
       <div id="cutawayHud" style="display:none;position:absolute;top:44px;right:10px;z-index:12;width:236px;background:rgba(9,14,22,0.95);border:1px solid var(--border-strong);border-radius:6px;padding:9px;box-shadow:0 10px 28px rgba(0,0,0,0.6);"></div>
 
       <div class="vp-hud-br">
+        <span class="badge badge-green" id="vpStateBadge">INTACT • 0% DMG</span>
         <span class="badge badge-green" id="vpHealthBadge">FOUNDATION VALID</span>
       </div>
     </main>
@@ -533,6 +632,8 @@
     <!-- RIGHT PANEL: PHYSICS CORE, BACKEND I/O, MASS/CG, HARDPOINTS & EXPORT -->
     <aside class="panel-right" id="panelRight">
       <div class="pane-tabs">
+        <button class="pane-tab" data-right-tab="world">World</button>
+        <button class="pane-tab" data-right-tab="stress">Stress</button>
         <button class="pane-tab active" data-right-tab="physics">Physics</button>
         <button class="pane-tab" data-right-tab="part">Part</button>
         <button class="pane-tab" data-right-tab="metal">Mass/CG</button>
@@ -540,6 +641,82 @@
         <button class="pane-tab" data-right-tab="export">Export</button>
       </div>
       <div class="pane-body">
+        <!-- RIGHT TAB: WORLD ENVIRONMENT (Phase 1) — controls land in Part 2 -->
+        <div class="pane-section" id="tabWorld">
+          <div class="sec-title"><span>Real Virtual Environment</span><span class="badge badge-cyan">RIGID BODY</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Gravity (<span class="mono" id="lbl_g">9.81 m/s²</span>)</span>
+            <input type="range" id="env_gravity" min="0" max="25" step="0.01" value="9.81" disabled title="Part 2: live gravity step" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:7px;">
+            <button class="btn btn-sm" id="btnEarthG" disabled title="Part 2: live gravity step">Earth 9.81</button>
+            <button class="btn btn-sm" id="btnZeroG" disabled title="Part 2: live gravity step">Zero-G 0.0</button>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Atm Pressure (<span class="mono" id="lbl_patm">101.3 kPa</span>)</span>
+            <input type="range" id="env_patm" min="50" max="120" step="0.5" value="101.3" disabled title="Part 2: live atmosphere step" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Ambient Air (<span class="mono" id="lbl_tamb">28 °C</span>)</span>
+            <input type="range" id="env_tamb" min="-20" max="55" step="1" value="28" disabled title="Part 2: live atmosphere step" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Mount Type</span>
+            <select id="env_mountType" title="Mount type — rebuilds world (Part 3)">
+              <option value="rubber" selected>Elastomer Rubber (k=420 N/mm)</option>
+              <option value="poly">Polyurethane Sport (k=1200 N/mm)</option>
+              <option value="solid">Solid Billet Rigid (k=4500 N/mm)</option>
+            </select>
+          </div>
+          <div class="sec-title"><span>Weight, Balance &amp; Floor Support</span><span class="mono">NEWTONS</span></div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="k-lbl">Total Weight</div><div class="k-val mono" style="color:var(--green)" id="kpi_weight">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Air Density (ρ)</div><div class="k-val mono" style="color:var(--cyan)" id="kpi_rho">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Left Mount (-Z)</div><div class="k-val mono" style="color:var(--orange)" id="kpi_fL">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Right Mount (+Z)</div><div class="k-val mono" style="color:var(--orange)" id="kpi_fR">--</div></div>
+          </div>
+          <div class="code-box" id="worldBalanceBox" style="max-height:180px;">--</div>
+        </div>
+
+        <!-- RIGHT TAB: STRESS / SIM (Phase 1) — solver lands in Part 2 -->
+        <div class="pane-section" id="tabStress">
+          <div class="sec-title"><span>Live Engine Operating Load</span><span class="badge badge-orange">SOLVER</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Engine RPM (<span class="mono" id="lbl_sim_rpm">2200</span>)</span>
+            <input type="range" id="sim_rpm" min="0" max="8000" step="50" value="2200" disabled title="Part 2: structural solver" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Peak Cyl Press (<span class="mono" id="lbl_sim_pmax">95 bar</span>)</span>
+            <input type="range" id="sim_pmax" min="0" max="260" step="5" value="95" disabled title="Part 2: structural solver" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Coolant Press (<span class="mono" id="lbl_sim_pwat">1.2 bar</span>)</span>
+            <input type="range" id="sim_pwat" min="0" max="3.0" step="0.1" value="1.2" disabled title="Part 2: structural solver" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Coolant Temp (<span class="mono" id="lbl_sim_twat">86 °C</span>)</span>
+            <input type="range" id="sim_twat" min="20" max="130" step="1" value="86" disabled title="Part 2: structural solver" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Oil Temp (<span class="mono" id="lbl_sim_toil">94 °C</span>)</span>
+            <input type="range" id="sim_toil" min="20" max="145" step="1" value="94" disabled title="Part 2: structural solver" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
+            <button class="btn btn-sm btn-danger" id="btnOverboostTest" disabled title="Part 2: structural solver">Overboost Test</button>
+            <button class="btn btn-sm btn-green" id="btnRepairInline" disabled title="Part 2: repair structure">Repair Metal</button>
+          </div>
+          <div class="sec-title"><span>Structural Stress &amp; Failure Physics</span></div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="k-lbl">Liner Hoop Stress</div><div class="k-val mono" id="kpi_hoop">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Main Web Stress</div><div class="k-val mono" id="kpi_web">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Safety Factor</div><div class="k-val mono" id="kpi_sf">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Structural Damage</div><div class="k-val mono" id="kpi_dmg">0%</div></div>
+            <div class="kpi-card"><div class="k-lbl">Oil Gallery P/Q</div><div class="k-val mono" style="color:var(--orange)" id="kpi_oil">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Coolant Q / Leak</div><div class="k-val mono" style="color:var(--cyan)" id="kpi_wat">--</div></div>
+          </div>
+          <div class="code-box" id="stressReportBox" style="max-height:165px;">--</div>
+        </div>
+
         <!-- RIGHT TAB 1: LIVE BACKEND PHYSICS CORE & ANIMATION DRIVER -->
         <div class="pane-section active" id="tabPhysics">
           <div class="sec-title"><span>Backend Physics Core Inputs</span><span class="badge badge-green" id="physModeBadge">LIVE</span></div>
@@ -548,36 +725,31 @@
             <input type="range" id="in_rpm" min="0" max="7500" step="50" value="2200" />
           </div>
           <div class="form-row">
-            <span class="field-lbl">Engine Load (<span class="mono" id="lbl_load">65%</span>)</span>
-            <input type="range" id="in_load" min="0" max="100" step="1" value="65" />
+            <span class="field-lbl">Coolant Press (<span class="mono" id="lbl_cpress">1.2 bar</span>)</span>
+            <input type="range" id="in_cpress" min="0" max="3.0" step="0.1" value="1.2" />
           </div>
           <div class="form-row">
-            <span class="field-lbl">Peak Cyl Press (<span class="mono" id="lbl_pmax">115 bar</span>)</span>
-            <input type="range" id="in_pmax" min="15" max="220" step="5" value="115" />
+            <span class="field-lbl">Peak Cyl Press (<span class="mono" id="lbl_pmax">95 bar</span>)</span>
+            <input type="range" id="in_pmax" min="15" max="260" step="5" value="95" />
           </div>
           <div class="form-row">
-            <span class="field-lbl">Coolant Inlet (<span class="mono" id="lbl_tcool">82 °C</span>)</span>
-            <input type="range" id="in_tcool" min="20" max="115" step="1" value="82" />
+            <span class="field-lbl">Coolant Inlet (<span class="mono" id="lbl_tcool">86 °C</span>)</span>
+            <input type="range" id="in_tcool" min="20" max="115" step="1" value="86" />
           </div>
           <div class="form-row">
-            <span class="field-lbl">Oil Temp (<span class="mono" id="lbl_toil">95 °C</span>)</span>
-            <input type="range" id="in_toil" min="20" max="140" step="1" value="95" />
+            <span class="field-lbl">Oil Temp (<span class="mono" id="lbl_toil">94 °C</span>)</span>
+            <input type="range" id="in_toil" min="20" max="140" step="1" value="94" />
           </div>
-          <div class="form-row">
-            <span class="field-lbl">Thermal Visual Exagg (<span class="mono" id="lbl_exagg">0×</span>)</span>
-            <input type="range" id="in_exagg" min="0" max="80" step="5" value="0" />
-          </div>
-          <label class="layer-chk" style="margin-bottom:8px;"><input type="checkbox" id="in_vib" checked /> Firing-Pulse Block Micro-Vibration</label>
 
-          <div class="sec-title"><span>Physics World</span><span class="badge badge-cyan" id="worldPresetBadge">AUNGPAN</span></div>
+          <div class="sec-title"><span>Physics World</span><span class="badge badge-cyan" id="worldPresetBadge">STANDARD</span></div>
           <div style="font-size:10px;color:var(--text-sec);margin-bottom:5px;">
             The engine runs INSIDE this world. Ambient comes from the world, never from a core.
           </div>
           <div class="form-row">
             <span class="field-lbl">World Preset</span>
             <select id="worldPresetSel">
-              <option value="AUNGPAN" selected>Aungpan (86.8 kPa)</option>
-              <option value="STANDARD">Standard (101.325 kPa)</option>
+              <option value="AUNGPAN">Aungpan (86.8 kPa)</option>
+              <option value="STANDARD" selected>Standard (101.325 kPa)</option>
             </select>
           </div>
           <div class="kpi-grid">
@@ -660,7 +832,7 @@
         <div class="pane-section" id="tabBackend">
           <div class="sec-title"><span>Backend Core Input Packet (JSON)</span><span class="mono">IN → CORE</span></div>
           <div style="font-size:10px;color:var(--text-sec);margin-bottom:5px;">
-            External HMTECH physics engine can push JSON via <code>window.HMBlockPhysicsCore.pushInput(obj)</code> or <code>window.postMessage</code>, or test directly below:
+            External HMTECH physics engine can push JSON via <code>window.HMFoundationEnv.pushPhysicsInput(obj)</code> or <code>window.postMessage</code>, or test directly below:
           </div>
           <textarea id="backendInJson" rows="7" spellcheck="false" style="user-select:text;font-size:10px;"></textarea>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0 10px;">
@@ -698,7 +870,7 @@
 
     <footer class="statusbar mono">
       <span id="statusMsg">HM Engine Block Foundation Pro Booting...</span>
-      <span>Opt-A mm | +X Front | -X Bell | +Y Deck | -Z Intake | +Z Exhaust</span>
+      <span>1:Drag • 2:Drill • 3:Bolt • 4:Measure • 5:Connect | Opt-A mm | +X Front | -X Bell | +Y Deck | -Z Intake | +Z Exhaust</span>
     </footer>
   </div>
 
@@ -707,5 +879,46 @@
 
   
   <script type="module" src="./src/main.js"></script>
+  <script type="module">
+    // Phase 1 topbar modes (Part 1): mode buttons set appState.mode and
+    // update the mode banner. Drill/bolt behaviours land in Part 4;
+    // Connect is wired in Part 3 (src/ui/connect.js owns its clicks).
+    // Measure reuses the existing caliper toggle. Keys 1-5 switch modes.
+    import { appState } from "./src/state.js";
+    const MODES = {
+      select: { btn: "modeSelect", banner: "MODE: DRAG / EDIT" },
+      drill: { btn: "modeDrill", banner: "MODE: DRILL HOLE" },
+      bolt: { btn: "modeBolt", banner: "MODE: BOLT / UNBOLT" },
+      connect: { btn: "modeConnect", banner: "MODE: CONNECT" },
+      caliper: { btn: "modeCaliper", banner: "MODE: MEASURE" }
+    };
+    const banner = document.getElementById("modeBanner");
+    function setMode(mode) {
+      if (!MODES[mode]) return;
+      appState.mode = mode;
+      for (const [key, m] of Object.entries(MODES)) {
+        document.getElementById(m.btn)?.classList.toggle("active", key === mode);
+      }
+      if (banner) banner.textContent = MODES[mode].banner;
+      if (mode === "caliper") document.getElementById("btnCaliperToggle")?.click();
+      document.dispatchEvent(new CustomEvent("hm-mode", { detail: mode }));
+    }
+    for (const [mode, m] of Object.entries(MODES)) {
+      document.getElementById(m.btn)?.addEventListener("click", () => setMode(mode));
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA")) return;
+      const byKey = { 1: "select", 2: "drill", 3: "bolt", 4: "caliper", 5: "connect" };
+      if (byKey[e.key]) setMode(byKey[e.key]);
+    });
+    // Sim on/off toggle (Phase 1 topbar id btnSimToggle).
+    const simBtn = document.getElementById("btnSimToggle");
+    simBtn?.addEventListener("click", () => {
+      appState.uiState.simRunning = !appState.uiState.simRunning;
+      const on = appState.uiState.simRunning;
+      simBtn.textContent = on ? "Physics: ON" : "Physics: OFF";
+      simBtn.classList.toggle("active", on);
+    });
+  </script>
 </body>
 </html>
