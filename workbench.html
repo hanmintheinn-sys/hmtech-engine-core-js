@@ -263,6 +263,7 @@
       </div>
 
       <div class="tb-group">
+        <span class="badge badge-cyan" id="worldBadge" title="Physics world / sandbox — the engine runs inside this world">WORLD AUNGPAN</span>
         <span class="badge badge-cyan">OPT-A: +X FRONT | -X BELL | +Y DECK | -Z IN | +Z EX</span>
         <button class="btn btn-sm btn-green active" id="btnRunPhysicsTop">⏸ Sim: ON</button>
         <button class="btn btn-sm" id="btnFocusBlock">◎ Focus</button>
@@ -550,6 +551,24 @@
             <input type="range" id="in_exagg" min="0" max="80" step="5" value="0" />
           </div>
           <label class="layer-chk" style="margin-bottom:8px;"><input type="checkbox" id="in_vib" checked /> Firing-Pulse Block Micro-Vibration</label>
+
+          <div class="sec-title"><span>Physics World / Sandbox</span><span class="badge badge-cyan" id="worldPresetBadge">AUNGPAN</span></div>
+          <div style="font-size:10px;color:var(--text-sec);margin-bottom:5px;">
+            The engine runs INSIDE this world. Ambient comes from the world, never from a core.
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">World Preset</span>
+            <select id="worldPresetSel">
+              <option value="AUNGPAN" selected>Aungpan (86.8 kPa)</option>
+              <option value="STANDARD">Standard (101.325 kPa)</option>
+            </select>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="k-lbl">Ambient Temp</div><div class="k-val mono" style="color:var(--cyan)" id="worldAmbient">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Ambient Pressure</div><div class="k-val mono" style="color:var(--cyan)" id="worldPress">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Air Density</div><div class="k-val mono" style="color:var(--cyan)" id="worldDensity">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Humidity</div><div class="k-val mono" style="color:var(--text-muted)" id="worldHumidity">GAP</div></div>
+          </div>
 
           <div class="sec-title"><span>Real-Time Physics Core Output</span><span class="mono">SI / METRIC</span></div>
           <div class="kpi-grid">

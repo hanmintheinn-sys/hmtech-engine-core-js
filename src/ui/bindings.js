@@ -9,7 +9,8 @@
 
 import { el } from "../utils.js";
 import { appState } from "../state.js";
-import { syncFormFromConfig, readConfigFromForm, syncPhysicsSlidersFromInput } from "./readouts.js";
+import { syncFormFromConfig, readConfigFromForm, syncPhysicsSlidersFromInput, syncWorldUI } from "./readouts.js";
+import { createWorld, worldToInput } from "../environment/world.js";
 import { showToast } from "./toast.js";
 import { focusBlock, applyWireframe, applyEdges } from "../three/view-tools.js";
 import { triggerDownload, exportBlockGlb, exportBlockStl, exportFoundationManifest } from "../three/export.js";
@@ -118,6 +119,16 @@ el("btnExportCfgFile").addEventListener("click", () => {
   });
 });
 el("in_vib").addEventListener("change", e => { appState.physicsCore.input.vibration_on = e.target.checked; });
+
+// Physics world / sandbox (the engine runs inside this world — switching
+// the world re-fills the core's ambient from the world boundary).
+el("worldPresetSel").addEventListener("change", e => {
+  appState.world = createWorld(e.target.value);
+  appState.physicsCore.pushInput(worldToInput(appState.world));
+  syncWorldUI();
+  if (!appState.uiState.simRunning) deps.driveAndTelemetry(0.016);
+  showToast(`Physics world: ${appState.world.preset} — ${appState.world.ambient_C}°C, ${appState.world.ambient_kPa} kPa, air ${appState.world.air_density_kg_m3} kg/m³`);
+});
 
 el("btnPushBackendIn").addEventListener("click", () => {
   try {

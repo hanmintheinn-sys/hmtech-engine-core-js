@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HM Bench — Physics World / Sandbox + Live Engine</title>
+  <style>
+    :root {
+      --bg-base: #06090f;
+      --bg-panel: #0d131d;
+      --bg-inset: #05080d;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.45);
+      --text: #e6edf6;
+      --text-sec: #8fa0b5;
+      --text-muted: #58697e;
+      --cyan: #38bdf8;
+      --orange: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg-base); color: var(--text);
+      font-family: var(--font-sans); font-size: 14px;
+    }
+    body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+    header {
+      flex: 0 0 auto; padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 19px; letter-spacing: 0.04em; }
+    header h1 span { color: var(--cyan); }
+    nav a { color: var(--cyan); text-decoration: none; font-size: 12px; font-weight: 700; margin-left: 12px; }
+    .status {
+      margin-top: 4px; font-family: var(--font-mono); font-size: 11px;
+      color: var(--text-sec);
+    }
+    .status b.real { color: var(--green); }
+    .status b.stub { color: var(--orange); }
+    .status b.greenfield { color: var(--cyan); }
+    main {
+      flex: 1 1 auto; padding: 14px; max-width: 860px; margin: 0 auto; width: 100%;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    section {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px;
+    }
+    section h2 {
+      margin: 0 0 4px; font-size: 12px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--cyan);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    section p.note { margin: 0 0 10px; font-size: 11px; line-height: 1.45; color: var(--text-sec); }
+    .badge {
+      display: inline-flex; padding: 2px 6px; border-radius: 3px;
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+      background: rgba(56,189,248,0.14); border: 1px solid var(--border-strong); color: var(--cyan);
+      white-space: nowrap;
+    }
+    .badge.orange { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: var(--orange); }
+    .badge.green { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.45); color: var(--green); }
+    .badge.muted { background: rgba(148,163,184,0.12); border-color: var(--border); color: var(--text-sec); }
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    @media (min-width: 640px) { .kpi-grid.cols3 { grid-template-columns: 1fr 1fr 1fr; } }
+    .kpi-card {
+      background: var(--bg-inset); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px;
+    }
+    .kpi-card .k-lbl { font-size: 9.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-card .k-val { font-size: 15px; font-weight: 800; margin-top: 3px; font-family: var(--font-mono); }
+    .kpi-card .k-sub { font-size: 10px; color: var(--text-sec); margin-top: 2px; font-family: var(--font-mono); }
+    .form-row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8px; margin-bottom: 8px; align-items: center; }
+    .field-lbl { font-size: 12px; color: var(--text-sec); }
+    select, input[type="number"] {
+      width: 100%; background: var(--bg-inset); border: 1px solid var(--border);
+      color: var(--text); border-radius: 4px; padding: 6px 8px;
+      font-family: var(--font-mono); font-size: 12px; outline: none;
+    }
+    select:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); margin: 2px 0; }
+    input[type="checkbox"] { accent-color: var(--cyan); cursor: pointer; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 7px 12px; border-radius: 5px; border: 1px solid var(--border);
+      background: #141e2e; color: var(--text);
+      font-family: var(--font-sans); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn.active { background: var(--cyan); color: #051018; border-color: #7dd3fc; font-weight: 700; }
+    .btn-green { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.45); color: var(--green); }
+    .mono { font-family: var(--font-mono); }
+    .socket-card {
+      background: var(--bg-inset); border: 1px solid var(--border);
+      border-left: 3px solid var(--cyan); border-radius: 6px; padding: 8px; margin-bottom: 6px;
+    }
+    .socket-card.empty { border-left-color: var(--orange); }
+    .socket-card h3 { margin: 0 0 4px; font-size: 12px; }
+    .socket-card h3 span { color: var(--text-muted); font-weight: 400; }
+    .socket-card .q { font-family: var(--font-mono); font-size: 11.5px; line-height: 1.6; color: var(--text-sec); }
+    .socket-card .q b { color: var(--text); }
+    footer {
+      flex: 0 0 auto; padding: 8px 16px; text-align: center;
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>HM <span>BENCH</span></h1>
+      <div class="status">World <b class="real" id="statusWorld">AUNGPAN</b> &middot; Block core <b class="real">REAL</b> &middot; Engine core <b class="stub">STUB</b> &middot; Sockets <b class="real">SI PHYSICS</b></div>
+    </div>
+    <nav><a href="index.html">⌂ Home</a><a href="workbench.html">Block Workbench</a></nav>
+  </header>
+  <main>
+    <!-- 1. PHYSICS WORLD / SANDBOX -->
+    <section>
+      <h2>Physics World / Sandbox <span class="badge" id="worldBadge">AUNGPAN</span></h2>
+      <p class="note">The engine runs INSIDE this world. Ambient comes from the world across one boundary — never from a core, never invented.</p>
+      <div class="form-row">
+        <span class="field-lbl">World Preset</span>
+        <select id="benchWorldSel">
+          <option value="AUNGPAN" selected>Aungpan — 86.8 kPa</option>
+          <option value="STANDARD">Standard — 101.325 kPa</option>
+        </select>
+      </div>
+      <div class="kpi-grid cols3">
+        <div class="kpi-card"><div class="k-lbl">Ambient Temp</div><div class="k-val" id="benchWorldAmbient">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Ambient Pressure</div><div class="k-val" id="benchWorldPress">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Air Density</div><div class="k-val" id="benchWorldDensity">--</div><div class="k-sub">ideal-gas law</div></div>
+        <div class="kpi-card"><div class="k-lbl">Humidity</div><div class="k-val" id="benchWorldHumidity">GAP</div><div class="k-sub">no source — never invented</div></div>
+        <div class="kpi-card"><div class="k-lbl">Engine Ambient In</div><div class="k-val" id="benchWorldIn">--</div><div class="k-sub">world → input packet</div></div>
+      </div>
+    </section>
+
+    <!-- 2. ENGINE -->
+    <section>
+      <h2>Engine <span class="badge green" id="benchEngineBadge">1KD-FTV</span></h2>
+      <p class="note">Block core computes from this config + the world. Mass / CG / inertia are the builder's — see the Workbench; this page computes displacement only.</p>
+      <div class="form-row">
+        <span class="field-lbl">Engine Preset</span>
+        <select id="benchEngineSel"></select>
+      </div>
+      <div class="form-row">
+        <span class="field-lbl">Engine RPM (<span class="mono" id="benchLblRpm">2200</span>)</span>
+        <input type="range" id="benchInRpm" min="0" max="7500" step="50" value="2200" />
+      </div>
+      <div class="form-row">
+        <span class="field-lbl">Engine Load (<span class="mono" id="benchLblLoad">65%</span>)</span>
+        <input type="range" id="benchInLoad" min="0" max="100" step="1" value="65" />
+      </div>
+      <div class="form-row">
+        <span class="field-lbl">Peak Cyl Press (<span class="mono" id="benchLblPmax">115 bar</span>)</span>
+        <input type="range" id="benchInPmax" min="15" max="220" step="5" value="115" />
+      </div>
+      <div class="form-row">
+        <span class="field-lbl">Coolant Inlet (<span class="mono" id="benchLblTcool">82 °C</span>)</span>
+        <input type="range" id="benchInTcool" min="20" max="115" step="1" value="82" />
+      </div>
+      <div class="form-row">
+        <span class="field-lbl">Oil Temp (<span class="mono" id="benchLblToil">95 °C</span>)</span>
+        <input type="range" id="benchInToil" min="20" max="140" step="1" value="95" />
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-green active" id="benchRunBtn">⏸ Sim: ON</button>
+        <label style="font-size:12px;color:var(--text-sec);"><input type="checkbox" id="benchInVib" checked /> Firing-pulse vibration</label>
+      </div>
+    </section>
+
+    <!-- 3. LIVE PHYSICS (display units — UI edge only) -->
+    <section>
+      <h2>Live Physics <span class="badge muted">DISPLAY UNITS — UI EDGE ONLY</span></h2>
+      <p class="note">These are presentation units. Between parts, everything travels as SI physics through sockets (below).</p>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="k-lbl">Oil Press (Front / Rear)</div><div class="k-val" style="color:var(--orange)" id="benchOilP">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Oil Flow / Visc</div><div class="k-val" style="color:var(--orange)" id="benchOilQ">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Coolant Flow / ΔT</div><div class="k-val" style="color:var(--cyan)" id="benchWatQ">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Liner / Deck Temp</div><div class="k-val" style="color:#fb7185" id="benchTemp">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Bore Thermal ΔD</div><div class="k-val" id="benchExp">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Main Web Load / SF</div><div class="k-val" style="color:var(--green)" id="benchSf">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Heat Rejected / Re_oil</div><div class="k-val" id="benchHeat">--</div></div>
+        <div class="kpi-card"><div class="k-lbl">Displacement</div><div class="k-val" id="benchDisp">--</div><div class="k-sub">from config, pure maths</div></div>
+      </div>
+    </section>
+
+    <!-- 4. SOCKETS (SI physics — how parts communicate) -->
+    <section>
+      <h2>Part Sockets — SI Physics <span class="badge">NO DISPLAY UNITS CROSS HERE</span></h2>
+      <p class="note">Every part has physics, and it is global: one SI system shared by all parts. A part plugs into a socket; swapping the part never changes the socket interface. Values below are the block's real core output, converted to SI at this boundary.</p>
+      <div class="socket-card" id="sockOil">
+        <h3>oil_gallery <span>— pipe socket · part: <span id="sockOilPart">—</span></span></h3>
+        <div class="q" id="sockOilQ">--</div>
+      </div>
+      <div class="socket-card" id="sockCool">
+        <h3>coolant_jacket <span>— pipe socket · part: <span id="sockCoolPart">—</span></span></h3>
+        <div class="q" id="sockCoolQ">--</div>
+      </div>
+      <div class="socket-card empty" id="sockDrive">
+        <h3>cylinder_drive <span>— gear socket · part: none yet</span></h3>
+        <div class="q" id="sockDriveQ">torque — · angle — · speed — (awaits the engine core, STUB)</div>
+      </div>
+    </section>
+  </main>
+  <footer>&copy; 2026 HMTECH &mdash; Theingabar Automotive Group &middot; Block core REAL &middot; Engine core STUB &middot; No fake cycle numbers</footer>
+  <script type="module" src="./src/bench.js"></script>
+</body>
+</html>

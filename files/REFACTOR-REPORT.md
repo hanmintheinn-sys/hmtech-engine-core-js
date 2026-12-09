@@ -395,6 +395,65 @@ world presets. `appState.world` holds the active world; main.js wires it.
   (AMBIENT_DEFAULT_C removed, boundary note), `src/physics/engine-core.js`
   (rule note), `README.md`, `GOAL.md`, this report.
 
+## §10 Sockets + SI communication + Bench page (Han, 2026-12-09 15:01–15:04)
+
+Three more binding rules, applied after §9:
+
+### Rule 3 — Boundaries, sockets, global part physics
+"Boundary တွေထား။ socket တွေနဲ့လုပ်။ parts တိုင်းက physics ရှိတယ်
+global ဖြစ်ရမယ်." New file `src/physics/sockets.js` mirrors the Twin
+socket ontology (`hm-1cyl/sockets.json` v1.0): five connection media —
+belt, chain, gear, pipe, wire. A socket is the medium, not a part; ratio
+lives ON THE LINK, diameters/lengths are per-link call args from the
+owning part. `plug()` enforces the exact quantity set (missing/unknown
+quantity throws); swapping the part never changes the interface.
+`connect()` allows only same-kind sockets. Twin interface values carried
+over, graded: belt efficiency 0.98 DESIGN, gear mesh 0.99 DESIGN, wire
+rho 1.68e-8 Ω·m REFERENCE, pipe roughness + chain wear GAP (null).
+Every part has physics and it is GLOBAL: one SI system shared by all
+parts — no part carries its own units.
+
+### Rule 4 — Communication in physics, not units
+"ဆက်သွယ်ရင်လည်း units တွေနဲ့မသွားရဘူး။ physics အတိုင်းသွားရမယ်."
+Sockets carry SI physics only (Pa, K, kg/s, N·m, rad/s, V, A, Ω).
+Display units (bar, °C, L/min, mm, rpm, kN, kW, MPa, µm) NEVER cross
+a socket — the `toSI` converters in sockets.js are the single
+display→physics boundary. The block core's basis-verbatim I/O stays in
+display units (parity); the socket layer converts at the boundary.
+`blockSocketsFromOutput(output, input)` maps the block's REAL core output
+onto sockets: oil_gallery (pipe — 280,000 Pa, 0.2813 kg/s, 368.15 K at
+the parity point), coolant_jacket (pipe — pressure GAP/null, 0.9429 kg/s,
+364.85 K), cylinder_drive (gear — EMPTY, no torque until the engine core
+lands; socket declared, undriven).
+
+### Rule 5 — Bench page first
+"Bench page ကိုအရင်လုပ်မယ်." New `bench.html` + `src/bench.js`: the HM
+Bench — world/sandbox (preset switch, ambient, pressure, air density,
+humidity GAP) + live engine (6 presets, 5 sliders, run/pause) + SI
+sockets (live values) + honest status. No THREE on this page. The bench
+computes displacement from the config by pure maths (2.984 L for 1KD);
+mass/CG/inertia are the builder's (Workbench) and stay null here — never
+invented. Home gains a Bench tile, first. The world also stays visible
+in the workbench (topbar badge + Physics-tab section with preset switch,
+wired in `src/ui/bindings.js` / `syncWorldUI()` in `src/ui/readouts.js`).
+
+### Verification (Node, 2026-12-09 ~15:05)
+- `node --check`: all 37 modules PASS.
+- Socket/SI test (`/tmp/hmcore2/sockets.mjs`): ALL PASS — Twin kinds +
+  interface values, 9 toSI conversions exact, plug/swap/connect
+  validation (missing/unknown/non-SI rejected, same-kind only), block
+  sockets from a real 1KD run (oil 280,000 Pa / 0.2813 kg/s / 368.15 K;
+  coolant pressure GAP; cylinder gear empty).
+- Parity test (`/tmp/hmcore2/parity.mjs`): still ALL PASS (16 numbers exact).
+
+### Files changed in this round
+- NEW: `src/physics/sockets.js`, `bench.html`, `src/bench.js`.
+- Edited: `src/physics/index.js` (export sockets), `workbench.html`
+  (world badge + Physics-tab world section), `index.html` (Bench tile
+  first), `src/ui/bindings.js` + `src/ui/readouts.js` (world switch +
+  syncWorldUI), `src/main.js` (syncWorldUI at boot), `README.md`,
+  `GOAL.md`, this report.
+
 ## Follow-ups (manager routes; not acted on now)
 
 - **UI-track verification:** the UI Development chat owns first-hand

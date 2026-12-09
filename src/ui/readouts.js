@@ -111,6 +111,18 @@ export function syncPhysicsSlidersFromInput(input) {
   if (el("in_vib")) el("in_vib").checked = Boolean(input.vibration_on);
 }
 
+export function syncWorldUI() {
+  const w = appState.world;
+  if (!w) return;
+  el("worldBadge").textContent = `WORLD ${w.preset} · ${w.ambient_C}°C · ${w.ambient_kPa} kPa`;
+  el("worldPresetBadge").textContent = w.preset;
+  if (el("worldPresetSel")) el("worldPresetSel").value = w.preset;
+  el("worldAmbient").textContent = `${w.ambient_C} °C`;
+  el("worldPress").textContent = `${w.ambient_kPa} kPa`;
+  el("worldDensity").textContent = `${w.air_density_kg_m3} kg/m³`;
+  el("worldHumidity").textContent = w.humidity_pct === null ? "GAP" : `${w.humidity_pct} %`;
+}
+
 export function updateLiveTelemetryUI(output, input) {
   const fs = output.fluid_state, ts = output.thermal_state, ss = output.structural_state;
   el("out_oilP").textContent = `${fs.oil_pressure_front_bar} / ${fs.oil_pressure_rear_bar} bar`;

@@ -17,6 +17,8 @@ python3 -m http.server 8000
 |---|---|
 | Block core (`src/physics/block-core.js`) | REAL — oil, coolant, thermal, structural, verbatim from basis; NO parameters inside (formulas only, global maths) |
 | Block parameters (`src/physics/parameters.js`) | REAL — all tunable numbers, EST, handed to the core via setContext |
+| Part sockets (`src/physics/sockets.js`) | REAL — Twin 5 kinds (belt/chain/gear/pipe/wire), SI physics only, swap-safe interface |
+| HM Bench (`bench.html`) | REAL — world/sandbox + live engine + SI sockets, no 3D |
 | Config / presets / materials / geometry | REAL — 6 presets, 5 alloys, parametric block builder |
 | Environment (`src/environment/`) | REAL — physics world / sandbox (AUNGPAN + STANDARD presets, air density), Vogel oil viscosity, coolant properties |
 | Animation flow/thermal/vibration | REAL — driven by block-core output |
@@ -26,7 +28,8 @@ python3 -m http.server 8000
 
 ## Layout
 
-- `index.html` — Home page (8 tiles, HMV2 pattern, no Three.js)
+- `index.html` — Home page (9 tiles, HMV2 pattern, no Three.js; HM Bench first)
+- `bench.html` — HM Bench: world/sandbox + live engine + SI part sockets (no 3D)
 - `workbench.html` — Block Workbench (the basis foundation tool, refactored shell)
 - `src/config/` — coordinate standard (Option-A), presets, sanitize, JSON parse, schema, grades
 - `src/materials/` — 5-alloy database

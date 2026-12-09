@@ -19,7 +19,7 @@ import { HMBlockPhysicsCore } from "./physics/block-core.js";
 import { BLOCK_PHYSICS_PARAMS, DEFAULT_BLOCK_INPUT } from "./physics/parameters.js";
 import { createWorld, worldToInput } from "./environment/world.js";
 import { drive3DAnimation } from "./animation/flow.js";
-import { updateAllStaticReadouts, syncFormFromConfig, updateLiveTelemetryUI } from "./ui/readouts.js";
+import { updateAllStaticReadouts, syncFormFromConfig, updateLiveTelemetryUI, syncWorldUI } from "./ui/readouts.js";
 import { initUI } from "./ui/bindings.js";
 import { showToast } from "./ui/toast.js";
 
@@ -88,6 +88,7 @@ initCaliper();
 initUI({ rebuild, driveAndTelemetry });
 syncFormFromConfig(appState.activeConfig);
 rebuild(appState.activeConfig);
+syncWorldUI();
 focusBlock();
 activateHashTab();
 new ResizeObserver(() => {
