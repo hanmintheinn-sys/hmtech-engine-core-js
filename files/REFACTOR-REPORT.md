@@ -642,4 +642,135 @@ back to single HTML.
   animation-core kinematics spec and verify Twin kinematics for the 3D
   track when those tracks are reached.
 
+## 14. Phase 1 Part 4 — history / clear / copy-paste / plate / drill / oil cooler / placement lane (2026-12-10, NOT pushed)
+
+Han's prompt, final stage. Twin-independent throughout: Phase 1's own
+values are the base (generic 84×86, STANDARD 101.325 default); no Twin
+values forced in; every new constant EST in `parameters.js`
+(`phase1.builder`: history_limit 50, copy_offset_mm 60, plate_teeth
+36, plate_thickness_mm 11, oil_cooler_size_mm 60×40×30). No parameters
+inside cores (new tunables live in parameters.js only). SI-only comms
+via `toSI`. Info only on click. Labels + values only, no prose, no
+emojis. Basis files re-verified UNCHANGED at start and end
+(Phase 1 `a0bdc719`, old basis `53582e1e`).
+
+### Files (new)
+
+| File | Lines | Notes |
+|---|---|---|
+| `src/builder/history.js` | 67 | Pure bounded undo/redo stack (limit from params, redo-tail drop, failed undo leaves index) |
+| `src/builder/plate.js` | 83 | Timing gear plate: seat front +80.5 / rear −80.5 mm (frontX ± thickness/2), gear 36T EST, `movePlateLinks()` re-solves link endpoints |
+| `src/builder/oil-cooler.js` | 63 | Cooler seats from the gallery endpoints (front (71,58,−64) / rear (−71,58,−64)); pipe socket, undriven nulls until fed from live core output via `toSI` |
+| `src/builder/placement-lane.js` | 60 | STUB ONLY — hook table, no place-model code (see §14.5) |
+| `src/ui/drill.js` | 319 | Workbench drill + bolt modes, Repair/Reset, workbench undo/redo |
+| `src/ui/history-ui.js` | 16 | Shared Undo/Redo button state |
+| `tests/phase1-part4/run-builder.mjs` | 347 | Builder runner, 66 checks |
+| `tests/phase1-part4/run-workbench.mjs` | 218 | Workbench runner, 48 checks |
+| `tests/phase1-part4/setup.mjs` | 33 | Aggregator (spawns both runners as separate processes) |
+| `tests/phase1-part4/setup-builder.mjs` | 6 | Builder entry |
+| `tests/phase1-part4/setup-workbench.mjs` | 6 | Workbench entry |
+| `tests/phase1-part4/README.md` | 49 | Harness notes |
+
+### Files (changed)
+
+- `src/builder.js` (152 → 428): history wiring for add / remove /
+  drag-end move / scale / clear / paste / plate / cooler; copy/paste
+  buttons; plate + oil-cooler selectors; Ctrl+Z / Ctrl+Shift+Z /
+  Ctrl+Y; plate + cooler meshes are scene-level (boot scene stays
+  empty, 0 part meshes).
+- `src/builder/parts.js` (+31): `duplicatePart()` — new unique id via
+  the per-kind counters, +60/+60 mm offset, socketId cleared (a copy
+  is a lone part, no links carried), Block rejected ("one Block at a
+  time").
+- `src/builder/drag.js` (+12): drag-start pose captured; one history
+  entry per drag on pointer-up.
+- `src/builder/inspector.js` (+55): scale changes push one entry on
+  "change" (not per keystroke); Reset pushes an entry.
+- `builder.html` (213 → 250): Undo/Redo, Copy/Paste, plate selector,
+  oil-cooler seat + Place + SI readout.
+- `src/ui/drill.js` (NEW, see above): drill mode (key 2) — click the
+  block, 5-guard solver, kind select cam/balancer/general; a cam hole
+  becomes gear socket `cam_hole_N`, a balancer hole `balancer_hole_N`,
+  a general hole no socket; invalid spots rejected with the solver's
+  EXACT reason strings in the solver log. Bolt mode (key 3) — click a
+  hole to bolt/unbolt; Bolt All; Unbolt All drops the mounts.
+  Repair/Reset — clears links + drilled holes + damage, re-seats +
+  re-bolts (blockMeta kept); ONE undo restores everything via
+  `snapshotWorldState` / `snapshotMountState`.
+- `src/ui/connect.js` (+25): link create/delete push history; drilled
+  hole sockets + the plate seat are connect seats (`allSeats()`).
+- `src/ui/bridge.js` (+6): `seatPos()` resolves drilled-hole sockets.
+- `src/ui/bindings.js` (+38): mount-type change pushes history;
+  Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
+- `src/three/pick.js` (+1): picker stands aside in drill/bolt modes.
+- `src/main.js` (+5): workbench history created at boot;
+  `initDrillBolt()`.
+- `src/state.js` (+3): `history`, `plateSeat`, `oilCooler`.
+- `src/physics/world-state.js` (+56): `holeSeq` (hole_001…),
+  `snapshotWorldState` / `restoreWorldState`.
+- `src/physics/mounts.js` (+16): `snapshotMountState` /
+  `restoreMountState`.
+- `src/physics/parameters.js` (+14): `phase1.builder` group (EST).
+- `workbench.html` (+16): Undo/Redo buttons; drill inputs + kind
+  select enabled; Bolt All / Unbolt All / Repair-Reset enabled.
+
+### Verification (Node, real three r160, 2026-12-10)
+
+- `node --check` every module, **0 fail**.
+- `tests/phase1-part4/setup.mjs`: **PART4: 114/114 passed**
+  (builder 66/66, workbench 48/48).
+- Priors re-run GREEN after the changes: part1 **80/80**, part2
+  **98/98**, part3 **106/106**, builder-test **29/29**.
+- Measured numbers the harness pins: plate seats +80.5 / −80.5 mm;
+  plate-link centre distance 151.5 mm (front) → 9.5 mm (rear), ratio
+  1.8 unchanged; copy offset +60/+60 mm; cooler SI fed live
+  (3.04 bar · 0.1467 kg/s · 367.15 K at the test point); drill points
+  solver-probed (cam (68,95,−62) +X, balancer (68,22,−76) +X, general
+  (0,0,−74) −Z valid; edge (74,0,0) +X and pitch (68,95,−50) +X
+  rejected with exact reason strings).
+- Two real defects found by the harness and fixed in the build:
+  1. Add-redo did not re-attach the part root to the scene (count
+     said 1, the mesh was gone) — redo now re-adds to the recorded
+     parent first.
+  2. The drag test grabbed the pasted clone (occlusion from the
+     camera) instead of the original — the harness now drags before
+     pasting; the app code was correct.
+
+### §14.5 Placement lane (stub only — documented extension point)
+
+`src/builder/placement-lane.js` + this section: the later-phase
+position-pick → part-list → place-model feature plugs in here, and
+nowhere else is implemented. Registry hooks: `src/builder/parts.js`
+`addPart(kind, sceneRoot)` (the factory the lane calls once a model
+is chosen), `nextSlot()` / `placeOnGrid(obj, x, z)` (the grid the
+picked position snaps onto, bbox-bottom at y = 0),
+`src/physics/world-state.js` `registerPart(state, {...})` (id
+`P_###_<kind>`), `src/builder/history.js` `pushHistory(history, label,
+undo, redo)` (every placement pushes its remove-inverse). UI slot:
+`builder.html` left panel, below the palette — a "Place" section
+(mode button + part-list host + picked-position readout); the section
+does not exist yet and mode key 6 is reserved (1–5 are taken).
+Geometry contract: bbox bottom at y = 0, unique name per kind
+(`parts.js` COUNTERS rule), Block placement rejected (one Block at a
+time). The harness asserts the stub exports nothing that places a
+model (no `placeModel` / `pickPosition` / `placePart` function).
+
+### Open item carried forward (NOT fixed here)
+
+**Phase 1 default config fails crank-swing clearance −18.2 mm**
+(Swing R=82.2 mm vs Inner Half-Z=64.0 mm, measured first-hand from
+the staged block, `src/geometry/block-builder.js` clearance check).
+Geometry is NOT changed to fix it — the finding stays open, as
+instructed.
+
+### Scope boundary (honest note)
+
+The plate's link-endpoint update is implemented pure
+(`movePlateLinks()`, proven by the harness: 151.5 → 9.5 mm, ratio
+unchanged) and the Connect seat table reads the live plate seat, so
+link LINES follow a front↔rear switch. The builder itself holds no
+link registry (links live in the workbench Connect UI), so there is
+no live builder-side link to re-solve — the re-solve runs wherever a
+registry references `timing_plate_gear`.
+
 ## END OF FILE

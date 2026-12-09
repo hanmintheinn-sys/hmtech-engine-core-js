@@ -237,6 +237,8 @@ export function buildEngineBlockFoundation(cfgInput) {
     const pad = new THREE.Mesh(new THREE.BoxGeometry(58, 38, 10), machDeckMat);
     pad.position.set(0, padY, padZ);
     pad.userData.drillable = true;
+    // Tagged with its seat id so the Part 3 connect tool can raycast it.
+    pad.userData.socketId = side < 0 ? "mount_L" : "mount_R";
     pad.name = `MountPad_${side < 0 ? "L" : "R"}`;
     layers.casting.add(pad);
 

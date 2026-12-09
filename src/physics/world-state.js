@@ -29,6 +29,7 @@ export function createWorldState() {
     partSeq: 1,
     blockMeta: null,
     drilledHoles: [],
+    holeSeq: 1, // drilled-hole ids hole_001, hole_002, ... (Part 4)
     drillLog: [],
     links: [],
     linkSeq: 1,
@@ -112,11 +113,45 @@ export function resetWorldState(state) {
   state.partSeq = fresh.partSeq;
   state.blockMeta = fresh.blockMeta;
   state.drilledHoles = fresh.drilledHoles;
+  state.holeSeq = fresh.holeSeq;
   state.drillLog = fresh.drillLog;
   state.links = fresh.links;
   state.linkSeq = fresh.linkSeq;
   state.crackGroup = fresh.crackGroup;
   state.fluidStreams = fresh.fluidStreams;
   state.structState = fresh.structState;
+  return state;
+}
+
+// --- Part 4: snapshot / restore (undoable Clear + undoable drill/bolt) ---
+// A snapshot is plain data: the parts Map is copied entry-wise (part
+// objects keep their mesh references — the snapshot never clones a
+// mesh), links are deep-cloned (plain data), drilled holes keep their
+// hole objects (mesh/visual references included), structState is
+// cloned. Restoring puts the SAME objects back, so ids, links and
+// physics state come back exactly — a Clear undone by this snapshot
+// is indistinguishable from never having cleared.
+export function snapshotWorldState(state) {
+  return {
+    parts: [...state.parts.entries()],
+    partSeq: state.partSeq,
+    drilledHoles: [...state.drilledHoles],
+    holeSeq: state.holeSeq,
+    drillLog: [...state.drillLog],
+    links: JSON.parse(JSON.stringify(state.links)),
+    linkSeq: state.linkSeq,
+    structState: { ...state.structState }
+  };
+}
+
+export function restoreWorldState(state, snap) {
+  state.parts = new Map(snap.parts);
+  state.partSeq = snap.partSeq;
+  state.drilledHoles = [...snap.drilledHoles];
+  state.holeSeq = snap.holeSeq;
+  state.drillLog = [...snap.drillLog];
+  state.links = JSON.parse(JSON.stringify(snap.links));
+  state.linkSeq = snap.linkSeq;
+  state.structState = { ...snap.structState };
   return state;
 }

@@ -137,8 +137,10 @@ export function connect(socketA, socketB) {
 // socket channel awaits a raw core output; the quantities crossing are
 // still SI physics, never display units.
 //   oil_gallery (pipe): pressure + mass flow + temperature — all driven.
-//   coolant_jacket (pipe): mass flow + temperature driven; pressure is GAP
-//     (the core outputs no coolant pressure — null, never invented).
+//   coolant_jacket (pipe): pressure (from the core's coolant_press_bar
+//     echo) + mass flow + temperature driven. Temperature is the coolant
+//     inlet temp (coolant outlet is DELETED in Phase 1 — no outlet temp
+//     exists to report).
 //   cylinder_drive (gear): EMPTY — no torque exists until the engine core
 //     lands (STUB). The socket is declared so the boundary is visible.
 import { OIL_DENSITY_KG_M3, COOLANT_DENSITY_KG_L } from "../environment/fluids.js";
@@ -153,9 +155,9 @@ export function blockSocketsFromOutput(output, input) {
   });
   const coolant = createSocket("pipe", "coolant_jacket");
   plug(coolant, output.engine_name || "block", {
-    pressure_Pa: null, // GAP — the block core outputs no coolant pressure
+    pressure_Pa: toSI.barToPa(fs.coolant_press_bar),
     mass_flow_kg_s: toSI.volFlowToMassFlow(toSI.lMinToM3s(fs.coolant_flow_Lmin), COOLANT_DENSITY_KG_L * 1000),
-    temperature_K: toSI.cToK(fs.coolant_outlet_C)
+    temperature_K: toSI.cToK(input.coolant_temp_C)
   });
   const drive = createSocket("gear", "cylinder_drive");
   // No plug(): torque/angle/speed await the engine core. Socket declared, undriven.

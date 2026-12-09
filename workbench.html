@@ -278,7 +278,9 @@
         <span class="badge badge-cyan" id="worldBadge" title="Physics world — the engine runs inside this world">WORLD STANDARD</span>
         <span class="badge badge-cyan">OPT-A: +X FRONT | -X BELL | +Y DECK | -Z IN | +Z EX</span>
         <button class="btn btn-sm btn-green active" id="btnSimToggle">Physics: ON</button>
-        <button class="btn btn-sm btn-orange" id="btnRepairReset" disabled title="Part 2: repair structure &amp; reset">Repair/Reset</button>
+        <button class="btn btn-sm" id="btnUndo" disabled title="Undo (Ctrl+Z)">↩ Undo</button>
+        <button class="btn btn-sm" id="btnRedo" disabled title="Redo (Ctrl+Shift+Z / Ctrl+Y)">↪ Redo</button>
+        <button class="btn btn-sm btn-orange" id="btnRepairReset" title="Part 4: clear links + holes + damage, re-seat &amp; re-bolt (undoable)">Repair/Reset</button>
         <button class="btn btn-sm" id="btnFocusBlock">◎ Focus</button>
         <button class="btn btn-sm btn-cyan" id="btnTopExportGlb">↓ GLB (m)</button>
       </div>
@@ -303,8 +305,8 @@
             <button class="btn btn-sm" id="btnAddLiner" disabled title="Part 3: add liner / sleeve part">+ Liner / Sleeve</button>
             <button class="btn btn-sm" id="btnAddCap" disabled title="Part 3: add main cap part">+ Main Cap</button>
             <button class="btn btn-sm" id="btnAddMount" disabled title="Part 3: add engine mount part">+ Engine Mount</button>
-            <button class="btn btn-sm btn-green" id="btnBoltAll" disabled title="Part 3: bolt &amp; torque all">Bolt &amp; Torque All</button>
-            <button class="btn btn-sm btn-danger" id="btnUnboltAll" disabled title="Part 3: unbolt all (drop)">Unbolt All (Drop!)</button>
+            <button class="btn btn-sm btn-green" id="btnBoltAll" title="Part 4: bolt &amp; torque all drilled holes">Bolt &amp; Torque All</button>
+            <button class="btn btn-sm btn-danger" id="btnUnboltAll" title="Part 4: unbolt all holes + mounts (drop)">Unbolt All (Drop!)</button>
           </div>
           <div class="sec-title"><span>Visible Inspection Layers</span></div>
           <div class="layer-grid">
@@ -512,7 +514,7 @@
           </div>
         </div>
 
-        <!-- TAB: LINER / DRILL (Phase 1) — sleeve spec live; drill solver lands in Part 3 -->
+        <!-- TAB: LINER / DRILL (Phase 1) — sleeve spec live; drill solver landed in Part 4 -->
         <div class="pane-section" id="tabLiner">
           <div class="sec-title"><span>Cylinder Liner / Sleeve Spec</span><span class="badge badge-cyan" id="linerTypeBadge">WET LINER</span></div>
           <div class="form-row">
@@ -536,11 +538,19 @@
             </select>
           </div>
           <label class="layer-chk" style="margin-bottom:8px;"><input type="checkbox" id="cfg_linerFireRing" checked /> Top Copper Fire-Ring Seal</label>
-          <div class="sec-title"><span>Click-to-Drill Solver</span><span class="badge badge-orange">PART 3</span></div>
+          <div class="sec-title"><span>Click-to-Drill Solver</span><span class="badge badge-orange">PART 4</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Hole Kind</span>
+            <select id="drill_kind" title="Part 4: cam / balancer hole becomes a gear socket">
+              <option value="cam" selected>Cam Hole</option>
+              <option value="balancer">Balancer Hole</option>
+              <option value="general">General Thread</option>
+            </select>
+          </div>
           <div class="form-row-3">
             <div>
               <span class="mini-lbl">Thread</span>
-              <select id="drill_size" disabled title="Part 3: drill solver">
+              <select id="drill_size" title="Part 4: drill solver">
                 <option value="6">M6</option>
                 <option value="8">M8</option>
                 <option value="10" selected>M10</option>
@@ -548,8 +558,8 @@
                 <option value="14">M14</option>
               </select>
             </div>
-            <div><span class="mini-lbl">Depth (mm)</span><input type="number" id="drill_depth" min="8" max="65" step="2" value="24" disabled title="Part 3: drill solver" /></div>
-            <div><span class="mini-lbl">Torque Nm</span><input type="number" id="drill_torque" min="10" max="180" step="5" value="65" disabled title="Part 3: drill solver" /></div>
+            <div><span class="mini-lbl">Depth (mm)</span><input type="number" id="drill_depth" min="8" max="65" step="2" value="24" title="Part 4: drill solver" /></div>
+            <div><span class="mini-lbl">Torque Nm</span><input type="number" id="drill_torque" min="10" max="180" step="5" value="65" title="Part 4: drill solver" /></div>
           </div>
           <div class="sec-title"><span>Drilled Holes (<span id="drilledCount">0</span>) &amp; Solver Log</span></div>
           <div id="drillLogHost" style="max-height:185px;overflow-y:auto;"></div>
@@ -881,9 +891,10 @@
   <script type="module" src="./src/main.js"></script>
   <script type="module">
     // Phase 1 topbar modes (Part 1): mode buttons set appState.mode and
-    // update the mode banner. Drill/bolt behaviours land in Part 4;
-    // Connect is wired in Part 3 (src/ui/connect.js owns its clicks).
-    // Measure reuses the existing caliper toggle. Keys 1-5 switch modes.
+    // update the mode banner. Drill/bolt clicks are owned by Part 4
+    // (src/ui/drill.js); Connect is wired in Part 3 (src/ui/connect.js
+    // owns its clicks). Measure reuses the existing caliper toggle.
+    // Keys 1-5 switch modes.
     import { appState } from "./src/state.js";
     const MODES = {
       select: { btn: "modeSelect", banner: "MODE: DRAG / EDIT" },

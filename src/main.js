@@ -19,6 +19,7 @@ import { focusBlock } from "./three/view-tools.js";
 import { buildEngineBlockFoundation } from "./geometry/block-builder.js";
 import { HMBlockPhysicsCore } from "./physics/block-core.js";
 import { BLOCK_PHYSICS_PARAMS, DEFAULT_BLOCK_INPUT } from "./physics/parameters.js";
+import { createHistory } from "./builder/history.js";
 import { worldState } from "./physics/world-state.js";
 import { createWorld, worldToInput } from "./environment/world.js";
 import { drive3DAnimation } from "./animation/flow.js";
@@ -26,6 +27,7 @@ import { updateAllStaticReadouts, syncFormFromConfig, updateLiveTelemetryUI, syn
 import { initUI } from "./ui/bindings.js";
 import { installFoundationBridge } from "./ui/bridge.js";
 import { initConnectMode, redrawLinks, syncLinkLines } from "./ui/connect.js";
+import { initDrillBolt } from "./ui/drill.js";
 import { showToast } from "./ui/toast.js";
 
 function driveAndTelemetry(dt = 0.016) {
@@ -53,14 +55,28 @@ export function syncBlockPose() {
 
 // Build the mount state for a fresh build: a detached body in FLOOR
 // coordinates (crank at nominalCrankY above floorY), both mounts bolted
-// (Phase 1 boot state), caps bolted, liner seated. localBottomY comes
-// from the built block's own bbox (lowest mesh point vs the crank) —
-// measured in the LOCAL frame (world bbox minus the root's current
-// floor pose, so a re-rebuild after a fall still measures correctly).
+// (Phase 1 boot state), caps bolted, liner seated. localBottomY is the
+// block's lowest point vs the crank, measured in the BLOCK-LOCAL frame:
+// the root is temporarily un-posed (position + roll + scale cleared)
+// for the measure, so the value is identical after a fall + rebuild —
+// the old world-bbox-minus-Y measure moved ~0.1 mm with the settled
+// roll (0.0019 rad over the block width), which is not a real change.
 function buildMountState(st) {
   const bm = st.blockMeta;
-  const box = new THREE.Box3().setFromObject(appState.blockRoot);
-  const localBottomY = box.isEmpty() ? -bm.skirtDepth : box.min.y - appState.blockRoot.position.y;
+  const root = appState.blockRoot;
+  const savedPos = root.position.clone();
+  const savedRot = root.rotation.clone();
+  const savedScale = root.scale.clone();
+  root.position.set(0, 0, 0);
+  root.rotation.set(0, 0, 0);
+  root.scale.setScalar(1);
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const localBottomY = box.isEmpty() ? -bm.skirtDepth : box.min.y;
+  root.position.copy(savedPos);
+  root.rotation.copy(savedRot);
+  root.scale.copy(savedScale);
+  root.updateMatrixWorld(true);
   return {
     body: {
       position: { x: 0, y: bm.nominalCrankY, z: 0 },
@@ -88,7 +104,8 @@ function rebuild(cfgInput) {
     params: BLOCK_PHYSICS_PARAMS,
     world: appState.world,
     worldState,
-    mountState: appState.mountState
+    blockMeta: st.blockMeta, // live-mount branch: without it the core takes
+    mountState: appState.mountState // the bench path and the body never integrates
   });
   updateAllStaticReadouts();
   reapplyPartScales(); // stored part scales survive the rebuild (by name)
@@ -136,6 +153,7 @@ function renderLoop(now) {
 // world boundary. The core holds no parameters of its own —
 // BLOCK_PHYSICS_PARAMS is handed in via setContext.
 appState.world = createWorld();
+appState.history = createHistory(BLOCK_PHYSICS_PARAMS.phase1.builder.history_limit); // Part 4 undo/redo stack
 createViewport();
 appState.physicsCore = new HMBlockPhysicsCore({
   params: BLOCK_PHYSICS_PARAMS,
@@ -145,6 +163,7 @@ initCutaway();
 initCaliper();
 initPicker(); // click a part / joint / socket on the 3D model -> inspector
 initConnectMode(); // Connect mode: click socket A, click socket B, link (Part 3)
+initDrillBolt(); // Drill + bolt modes + Repair/Reset + undo/redo buttons (Part 4)
 initUI({ rebuild, driveAndTelemetry });
 // Phase 1 bridge (HMFoundationEnv) — merged in Part 3: it now covers
 // the old HMBlockPhysicsCore bridge's methods too (COORDINATE_STANDARD,

@@ -2,23 +2,27 @@
 // initUI(deps) wires: cfg_* inputs -> rebuild, mirror balancer, layer
 // toggles, view mode, preset grid, config JSON editor/import/export,
 // physics sliders, backend push/pull, topbar tools, camera presets, panel
-// tabs, mobile dock, window.HMBlockPhysicsCore bridge + postMessage.
+// tabs, mobile dock, mount-type selector + world preset (Part 3).
 // deps: { rebuild(cfgInput), driveAndTelemetry(dt) } — supplied by main.js.
 // The basis called buildEngineBlockFoundation() directly; here it goes
 // through deps.rebuild() so readouts + physics + animation run after build.
+// The external bridge lives in src/ui/bridge.js (HMFoundationEnv, merged
+// in Part 3) — nothing here publishes a window bridge anymore.
 
 import { el } from "../utils.js";
 import { appState } from "../state.js";
 import { syncFormFromConfig, readConfigFromForm, syncPhysicsSlidersFromInput, syncWorldUI } from "./readouts.js";
 import { createWorld, worldToInput } from "../environment/world.js";
+import { BLOCK_PHYSICS_PARAMS } from "../physics/parameters.js";
+import { withMountType } from "../physics/mounts.js";
 import { showToast } from "./toast.js";
 import { focusBlock, applyWireframe, applyEdges } from "../three/view-tools.js";
-import { applyMountTilt } from "../three/tilt.js";
 import { triggerDownload, exportBlockGlb, exportBlockStl, exportFoundationManifest } from "../three/export.js";
 import { parseRealEngineConfigJson } from "../config/parse.js";
 import { REAL_ENGINE_PRESETS } from "../config/presets.js";
-import { COORDINATE_STANDARD } from "../config/coordinate.js";
-import { METAL_MATERIALS } from "../materials/index.js";
+import { pushHistory } from "../builder/history.js";
+import { syncUndoRedoButtons } from "./history-ui.js";
+import { undoWorkbenchHistory, redoWorkbenchHistory } from "./drill.js";
 
 export function initUI(deps) {
 // Bind all cfg_* inputs to live rebuild
@@ -111,39 +115,69 @@ el("btnExportCfgFile").addEventListener("click", () => {
   showToast("Saved real engine config JSON");
 });
 
-// Physics input slider bindings
-[["in_rpm", "rpm"], ["in_load", "load_pct"], ["in_pmax", "combustion_peak_bar"], ["in_tcool", "coolant_inlet_C"], ["in_toil", "oil_temp_C"], ["in_exagg", "thermal_exagg"]].forEach(([domId, key]) => {
-  el(domId).addEventListener("input", e => {
+// Physics input slider bindings (Phase 1 simInput — no load_pct, no
+// vibration toggle, no thermal exaggeration; the ids match workbench.html).
+[["in_rpm", "rpm"], ["in_cpress", "coolant_press_bar"], ["in_pmax", "peak_press_bar"], ["in_tcool", "coolant_temp_C"], ["in_toil", "oil_temp_C"]].forEach(([domId, key]) => {
+  const n = el(domId);
+  if (!n) return;
+  n.addEventListener("input", e => {
     appState.physicsCore.input[key] = Number(e.target.value);
     syncPhysicsSlidersFromInput(appState.physicsCore.input);
     if (!appState.uiState.simRunning) { appState.physicsCore.step(0.016); deps.driveAndTelemetry(0.016); }
   });
 });
-el("in_vib").addEventListener("change", e => { appState.physicsCore.input.vibration_on = e.target.checked; });
+
+// Mount tilt test angle: DELETED in Part 2 — the typed test angle is
+// superseded by the live mount step (src/physics/mounts.js), which tilts
+// the block from the real weight + mount stiffness when a mount unbolts.
 
 // Physics world / sandbox (the engine runs inside this world — switching
-// the world re-fills the core's ambient from the world boundary).
+// the world re-fills the core's ambient from the world boundary). The
+// preset switch KEEPS the fitted mount type (Part 3): the mount is a
+// fitting, not part of the preset. The core's world reference is
+// re-pointed (setContext merges) so the new ambient + mount type are
+// what the next step actually reads.
 el("worldPresetSel").addEventListener("change", e => {
-  appState.world = createWorld(e.target.value);
+  appState.world = createWorld(e.target.value, appState.world.mountType);
+  appState.physicsCore.setContext({ world: appState.world });
   appState.physicsCore.pushInput(worldToInput(appState.world));
   syncWorldUI();
   if (!appState.uiState.simRunning) deps.driveAndTelemetry(0.016);
   showToast(`Physics world: ${appState.world.preset} — ${appState.world.ambient_C}°C, ${appState.world.ambient_kPa} kPa, air ${appState.world.air_density_kg_m3} kg/m³`);
 });
 
-// Mount tilt test: the angle is a test input — typing rotates the block
-// about the mount axis in 3D. Out-of-range input is clamped to ±10° and
-// the field shows the clamped value, so what is shown is what is applied.
-el("mountTiltAngle").addEventListener("input", e => {
-  const v = Number(e.target.value);
-  if (!Number.isFinite(v)) return;
-  const clamped = Math.min(10, Math.max(-10, v));
-  e.target.value = String(clamped);
-  applyMountTilt(clamped);
+// Mount type selector (Part 3): the fitted mount rebuilds the world with
+// the same preset (rubber 0.232 mm / poly 0.081 mm / solid 0.022 mm
+// deflection at the default reference, Part 2 measured). withMountType
+// throws on an unknown type — a bad mount type is a config error, never
+// a silent fallback to rubber. Part 4: the change pushes a history
+// entry (undo restores the previous fitted mount).
+function applyMountType(type) {
+  appState.world = withMountType(appState.world, type, BLOCK_PHYSICS_PARAMS.phase1.mounts);
+  appState.physicsCore.setContext({ world: appState.world });
+  appState.physicsCore.pushInput(worldToInput(appState.world));
+  syncWorldUI();
+  if (!appState.uiState.simRunning) deps.driveAndTelemetry(0.016);
+}
+el("env_mountType").addEventListener("change", e => {
+  const prev = appState.world.mountType;
+  const next = e.target.value;
+  if (next === prev) return;
+  applyMountType(next);
+  if (appState.history) {
+    pushHistory(appState.history, `mount ${prev} -> ${next}`,
+      () => { applyMountType(prev); el("env_mountType").value = prev; syncUndoRedoButtons(); },
+      () => { applyMountType(next); el("env_mountType").value = next; syncUndoRedoButtons(); });
+    syncUndoRedoButtons();
+  }
 });
-el("mountTiltReset").addEventListener("click", () => {
-  el("mountTiltAngle").value = "0";
-  applyMountTilt(0);
+
+// Undo / redo keys (Part 4): Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo.
+// Input/select/textarea targets are left alone (typing, not commands).
+document.addEventListener("keydown", (e) => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); undoWorkbenchHistory(); }
+  else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); redoWorkbenchHistory(); }
 });
 
 el("btnPushBackendIn").addEventListener("click", () => {
@@ -204,31 +238,5 @@ document.querySelectorAll("[data-mob]").forEach(b => b.addEventListener("click",
   el("panelLeft").classList.toggle("mob-open", t === "left");
   el("panelRight").classList.toggle("mob-open", t === "right");
 }));
-
-// External Backend Integration Bridge (window API + postMessage)
-window.HMBlockPhysicsCore = Object.freeze({
-  COORDINATE_STANDARD,
-  METAL_MATERIALS,
-  pushInput: (json) => appState.physicsCore.pushInput(json),
-  getOutput: () => appState.physicsCore.getLastOutput(),
-  loadEngineConfig: (cfgJson) => {
-    const parsed = parseRealEngineConfigJson(cfgJson);
-    syncFormFromConfig(parsed);
-    deps.rebuild(parsed);
-    return appState.buildState.hardpoints;
-  },
-  getFoundationHardpoints: () => structuredClone(appState.buildState.hardpoints),
-  getMassAndInertia: () => structuredClone(appState.buildState.massReport)
-});
-
-window.addEventListener("message", (ev) => {
-  if (ev.data?.type === "HM_PHYSICS_INPUT" && ev.data.payload) {
-    const out = appState.physicsCore.pushInput(ev.data.payload);
-    deps.driveAndTelemetry(0.016);
-    ev.source?.postMessage?.({ type: "HM_PHYSICS_OUTPUT", payload: out }, "*");
-  } else if (ev.data?.type === "HM_ENGINE_CONFIG" && ev.data.payload) {
-    window.HMBlockPhysicsCore.loadEngineConfig(ev.data.payload);
-  }
-});
-
 }
+

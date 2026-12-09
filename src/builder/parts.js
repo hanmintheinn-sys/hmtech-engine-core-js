@@ -184,6 +184,37 @@ export function addPart(kind, sceneRoot) {
   return root;
 }
 
+// --- Copy / paste (Part 4) -------------------------------------------------
+// Duplicate a part root: a NEW unique id (the per-kind COUNTERS rule —
+// never the old id), pasted at an offset on the grid (+copy_offset_mm
+// in X and Z, from parameters.js phase1.builder). Copied links are NOT
+// carried: a copy is a lone part (the builder holds no link registry;
+// a link joins seats, not part instances, so there is nothing to
+// carry). A Block is rejected: one Block at a time — the same rule as
+// the palette. Returns { ok, root } or { ok: false, reason }.
+export function duplicatePart(root, offsetMm) {
+  const kind = root?.userData?.partKind ?? null;
+  if (!kind) return { ok: false, root: null, reason: "not a builder part" };
+  if (kind === "block") {
+    return { ok: false, root: null, reason: "one Block at a time" };
+  }
+  if (!PALETTE[kind]) return { ok: false, root: null, reason: `unknown kind ${kind}` };
+  const clone = root.clone(true);
+  COUNTERS[kind] += 1;
+  const name = `${PALETTE[kind].name}_${COUNTERS[kind]}`;
+  clone.name = name;
+  clone.userData.isPartRoot = true;
+  clone.userData.partKind = kind;
+  clone.userData.layer = PALETTE[kind].layer;
+  // The copy is a lone part: no socket seat carried (it is not seated
+  // anywhere yet) and no scale carried (a paste starts at 1:1:1).
+  clone.userData.socketId = null;
+  clone.scale.set(1, 1, 1);
+  clone.position.x += offsetMm;
+  clone.position.z += offsetMm;
+  return { ok: true, root: clone, reason: "OK" };
+}
+
 // Walk up from a hit mesh to the part root (the added part, not a sub-mesh).
 export function partRootOf(obj) {
   let o = obj;

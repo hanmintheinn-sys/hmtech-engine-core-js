@@ -279,6 +279,19 @@ export const BLOCK_PHYSICS_PARAMS = Object.freeze({
     // check is reported, not verified against a module.
     teeth: Object.freeze({
       min_teeth: 6
+    }),
+
+    // Builder — Part 4 (history / copy-paste / timing plate / oil
+    // cooler). EST: no source in Phase 1 for any of these — the Phase 1
+    // file has no undo stack, no copy/paste, no timing plate and no oil
+    // cooler socket; every value below is the Part 4 author's choice,
+    // graded EST, changeable in this file.
+    builder: Object.freeze({
+      history_limit: 50,         // undo stack bound (entries)
+      copy_offset_mm: 60,        // paste offset on the grid (+X and +Z)
+      plate_teeth: 36,           // timing gear plate gear teeth (EST)
+      plate_thickness_mm: 11,    // plate thickness (matches the front timing face, 11 mm)
+      oil_cooler_size_mm: Object.freeze({ x: 60, y: 40, z: 30 }) // cooler box (EST)
     })
   })
 });

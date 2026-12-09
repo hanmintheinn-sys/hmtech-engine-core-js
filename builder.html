@@ -153,6 +153,43 @@
       <div style="display:grid;gap:5px;margin-top:8px;">
         <button class="btn btn-sm" id="btnClear">✕ Clear</button>
       </div>
+      <div class="sec-title" style="margin-top:12px;"><span>History</span><span class="mono">50</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <button class="btn btn-sm" id="btnUndo" disabled>↩ Undo</button>
+        <button class="btn btn-sm" id="btnRedo" disabled>↪ Redo</button>
+      </div>
+      <div class="sec-title" style="margin-top:12px;"><span>Copy / Paste</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <button class="btn btn-sm" id="btnCopy">⧉ Copy</button>
+        <button class="btn btn-sm" id="btnPaste">⎘ Paste</button>
+      </div>
+      <div class="sec-title" style="margin-top:12px;"><span>Timing Gear Plate</span></div>
+      <div class="form-row">
+        <span class="field-lbl">Plate End</span>
+        <select id="plateEnd" style="width:100%;background:var(--bg-inset);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:6px 8px;">
+          <option value="" selected>—</option>
+          <option value="front">Front (+X)</option>
+          <option value="rear">Rear (−X)</option>
+        </select>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="k-lbl">Plate Seat</div><div class="k-val mono" id="plateSeat">—</div></div>
+      </div>
+      <div class="sec-title" style="margin-top:12px;"><span>Oil Cooler</span></div>
+      <div class="form-row">
+        <span class="field-lbl">Cooler Seat</span>
+        <select id="coolerSeat" style="width:100%;background:var(--bg-inset);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:6px 8px;">
+          <option value="" selected>—</option>
+          <option value="oil_cooler_front">Front</option>
+          <option value="oil_cooler_rear">Rear</option>
+        </select>
+      </div>
+      <div style="display:grid;gap:5px;margin-top:2px;">
+        <button class="btn btn-sm" id="btnCoolerPlace">Place Oil Cooler</button>
+      </div>
+      <div class="kpi-grid" style="margin-top:6px;">
+        <div class="kpi-card"><div class="k-lbl">Cooler SI</div><div class="k-val mono" id="coolerSI">—</div></div>
+      </div>
     </aside>
 
     <main class="viewport-wrap">

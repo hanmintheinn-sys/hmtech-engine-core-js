@@ -33,7 +33,7 @@ export function drive3DAnimation({ dt, time, output, input }) {
 
   // 2. Animate 3D Coolant Water Pipe Flow Particles + Thermal Color Shift (Cyan -> Warm Orange/Red)
   const watSpeed = clamp(fs.coolant_flow_Lmin / 55.0 /* EST */, 0.05, 2.8);
-  const coolNorm = clamp((fs.coolant_outlet_C - 60) / 55, 0, 1);
+  const coolNorm = clamp((input.coolant_temp_C - 60) / 55, 0, 1);
   const watCol = new THREE.Color().lerpColors(new THREE.Color(0x38bdf8), new THREE.Color(0xf97316), coolNorm);
   for (const s of appState.buildState.waterStreams) {
     s.tubeMat.color.copy(watCol);
@@ -72,12 +72,12 @@ export function drive3DAnimation({ dt, time, output, input }) {
   const scaleExp = 1.0 + (ts.bore_expansion_um * 1e-6) * exagg * 2.5 /* EST */;
   appState.blockRoot.scale.setScalar(scaleExp);
 
-  if (input.vibration_on && input.rpm > 100 && !appState.uiState.caliper) {
-    const freq = (input.rpm / 60) * (appState.activeConfig.cylCount * 0.5) * 0.25 /* EST */;
-    const amp = clamp((input.combustion_peak_bar / 200) * 0.38, 0.05, 0.5);
-    appState.blockRoot.position.z = Math.sin(time * freq * 12) * amp;
-    appState.blockRoot.position.y = Math.cos(time * freq * 24) * amp * 0.45;
-  } else {
-    appState.blockRoot.position.set(0, 0, 0);
-  }
+  // NOTE (Part 3): the basis also wobbled / zeroed blockRoot.position here
+  // (firing micro-vibration). That code is REMOVED, not moved: the block
+  // root now carries the floor-relative pose — the stepped mount-body
+  // position (main.js syncBlockPose) — and the animation must never own
+  // it (the old code zeroed the pose every frame, hiding every fall).
+  // The firing vibration already lives in the mount step itself
+  // (mounts.js torque pulse on rotation.x), and input.vibration_on does
+  // not exist in the Phase 1 packet anyway.
 }

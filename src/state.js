@@ -47,5 +47,9 @@ buildState: {
   selectedPart: null, // { mesh, name, layer, kind } — click selection (src/three/pick.js)
   partScales: {}, // part name -> { x, y, z } view scales, re-applied after rebuild
   pickHelper: null, // cyan BoxHelper framing the selected part
-  mountState: null // live mount body + bolted mounts (src/physics/mounts.js) — built by main.js rebuild()
+  mountState: null, // live mount body + bolted mounts (src/physics/mounts.js) — built by main.js rebuild()
+  history: null, // undo/redo stack (src/builder/history.js) — one per app (builder + workbench each own theirs)
+  plateSeat: null, // timing gear plate seat { id, kind, end, teeth, localPos } (src/builder/plate.js, Part 4)
+  oilCooler: null, // oil cooler { seatId, seatPos, socket, mesh } (src/builder/oil-cooler.js, Part 4)
+  tilt: { angleDeg: 0, moment_Nm: 0, heavySide: null } // static mount-tilt readout (src/physics/mounts.js computeMountTilt)
 };

@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { el } from "../utils.js";
 import { appState } from "../state.js";
-import { computeMountTilt } from "../physics/mount-tilt.js";
+import { computeMountTilt } from "../physics/mounts.js";
 
 export function updateAllStaticReadouts() {
   const cfg = appState.activeConfig;
@@ -54,7 +54,7 @@ export function updateAllStaticReadouts() {
     `ALLOY        : ${m.name}\n` +
     `DENSITY (ρ)  : ${m.density_g_cm3.toFixed(2)} g/cm³\n` +
     `YOUNGS (E)   : ${m.youngs_GPa} GPa | YIELD: ${m.yield_MPa} MPa\n` +
-    `THERMAL (k)  : ${m.thermal_k_WmK} W/m·K | cp: ${m.cp_JkgK} J/kg·K\n` +
+    `THERMAL (k)  : ${m.thermal_k_WmK} W/m·K\n` +
     `CTE (α)      : ${m.cte_ppm_K} ×10⁻⁶ /°C`;
 
   el("mass_dry").textContent = `${mr.dry_mass_kg.toFixed(2)} kg`;
@@ -102,14 +102,13 @@ export function readConfigFromForm() {
 
 
 export function syncPhysicsSlidersFromInput(input) {
-  const set = (id, v) => { if (el(id) && document.activeElement !== el(id)) el(id).value = String(v); };
-  set("in_rpm", input.rpm); el("lbl_rpm").textContent = String(Math.round(input.rpm));
-  set("in_load", input.load_pct); el("lbl_load").textContent = `${Math.round(input.load_pct)}%`;
-  set("in_pmax", input.combustion_peak_bar); el("lbl_pmax").textContent = `${Math.round(input.combustion_peak_bar)} bar`;
-  set("in_tcool", input.coolant_inlet_C); el("lbl_tcool").textContent = `${Math.round(input.coolant_inlet_C)} °C`;
-  set("in_toil", input.oil_temp_C); el("lbl_toil").textContent = `${Math.round(input.oil_temp_C)} °C`;
-  set("in_exagg", input.thermal_exagg); el("lbl_exagg").textContent = `${Math.round(input.thermal_exagg)}×`;
-  if (el("in_vib")) el("in_vib").checked = Boolean(input.vibration_on);
+  const set = (id, v) => { const n = el(id); if (n && document.activeElement !== n) n.value = String(v ?? ""); };
+  const lbl = (id, text) => { const n = el(id); if (n) n.textContent = text; };
+  set("in_rpm", input.rpm); lbl("lbl_rpm", String(Math.round(input.rpm ?? 0)));
+  set("in_cpress", input.coolant_press_bar); lbl("lbl_cpress", `${Number(input.coolant_press_bar ?? 0).toFixed(1)} bar`);
+  set("in_pmax", input.peak_press_bar); lbl("lbl_pmax", `${Math.round(input.peak_press_bar ?? 0)} bar`);
+  set("in_tcool", input.coolant_temp_C); lbl("lbl_tcool", `${Math.round(input.coolant_temp_C ?? 0)} °C`);
+  set("in_toil", input.oil_temp_C); lbl("lbl_toil", `${Math.round(input.oil_temp_C ?? 0)} °C`);
 }
 
 export function syncWorldUI() {
@@ -118,6 +117,7 @@ export function syncWorldUI() {
   el("worldBadge").textContent = `WORLD ${w.preset} · ${w.ambient_C}°C · ${w.ambient_kPa} kPa`;
   el("worldPresetBadge").textContent = w.preset;
   if (el("worldPresetSel")) el("worldPresetSel").value = w.preset;
+  if (el("env_mountType")) el("env_mountType").value = w.mountType;
   el("worldAmbient").textContent = `${w.ambient_C} °C`;
   el("worldPress").textContent = `${w.ambient_kPa} kPa`;
   el("worldDensity").textContent = `${w.air_density_kg_m3} kg/m³`;
@@ -125,7 +125,7 @@ export function syncWorldUI() {
   el("worldHumidity").textContent = w.humidity_pct === null ? "GAP" : `${w.humidity_pct} %`;
 }
 
-// Mounts & tilt (step 1, static). Values from the live build + world gravity.
+// Mounts & tilt (static moment + heavy side). Values from the live build + world gravity.
 export function syncMountUI() {
   const st = appState.buildState;
   const mr = st?.massReport;
@@ -158,19 +158,20 @@ export function updateLiveTelemetryUI(output, input) {
   const fs = output.fluid_state, ts = output.thermal_state, ss = output.structural_state;
   el("out_oilP").textContent = `${fs.oil_pressure_front_bar} / ${fs.oil_pressure_rear_bar} bar`;
   el("out_oilQ").textContent = `${fs.oil_flow_Lmin} L/min • ${fs.oil_viscosity_mPas}cP`;
-  el("out_watQ").textContent = `${fs.coolant_flow_Lmin} L/min • +${(fs.coolant_outlet_C - fs.coolant_inlet_C).toFixed(1)}°C`;
-  el("out_temp").textContent = `${ts.liner_temp_C}° / ${ts.deck_temp_C}°C`;
+  el("out_watQ").textContent = fs.coolant_leak_Lmin > 0
+    ? `LEAK ${fs.coolant_leak_Lmin} L/min` : `${fs.coolant_flow_Lmin} L/min @ ${fs.coolant_press_bar} bar`;
+  el("out_temp").textContent = `${ts.liner_temp_C}°C`;
   el("out_exp").textContent = `+${ts.bore_expansion_um} µm`;
   el("out_sf").textContent = `${ss.peak_firing_force_kN} kN • SF ${ss.safety_factor}`;
   el("out_sf").style.color = ss.safety_factor >= 2.0 ? "var(--green)" : (ss.safety_factor >= 1.3 ? "var(--orange)" : "#f87171");
 
   el("hudLiveFlow").textContent =
-    `OIL: ${fs.oil_pressure_front_bar}→${fs.oil_pressure_rear_bar} bar (${fs.oil_flow_Lmin} L/min) | WATER: ${fs.coolant_flow_Lmin} L/min (${fs.coolant_inlet_C}°→${fs.coolant_outlet_C}°C) | BORE ΔD: +${ts.bore_expansion_um} µm | SF: ${ss.safety_factor}`;
+    `OIL: ${fs.oil_pressure_front_bar}→${fs.oil_pressure_rear_bar} bar (${fs.oil_flow_Lmin} L/min) | WATER: ${fs.coolant_flow_Lmin} L/min @ ${fs.coolant_press_bar} bar${fs.coolant_leak_Lmin > 0 ? " [SEAL LEAK]" : ""} | BORE ΔD: +${ts.bore_expansion_um} µm | SF: ${ss.safety_factor}`;
 
   el("physDetailBox").textContent = [
-    `HEAT REJECTION : ${fs.heat_rejected_kW} kW | Re_oil: ${fs.reynolds_oil}`,
-    `DECK GROWTH ΔH : +${ts.deck_expansion_um} µm | SKIRT: ${ts.skirt_temp_C} °C`,
-    `WEB STRESS     : ${ss.main_web_stress_MPa} MPa | DECK DEFL: ${ss.deck_deflection_um} µm`
+    `HOOP STRESS   : ${ss.hoop_stress_MPa} MPa | WEB: ${ss.web_stress_MPa} MPa | MAX: ${ss.max_stress_MPa} MPa`,
+    `STATUS        : ${ss.status} | DAMAGE: ${ss.damage_pct}%${ss.crashed ? ` | ${ss.crash_reason}` : ""}`,
+    `LINER TEMP    : ${ts.liner_temp_C} °C | COOLANT LEAK: ${fs.coolant_leak_Lmin} L/min`
   ].join("\n");
 
   if (el("tabBackend").classList.contains("active")) {

@@ -161,6 +161,8 @@ export function initPicker() {
   appState.renderer.domElement.addEventListener("pointerdown", (e) => { downPt = { x: e.clientX, y: e.clientY }; });
   appState.renderer.domElement.addEventListener("pointerup", (e) => {
     if (appState.uiState.caliper) return; // caliper owns clicks while on
+    if (appState.mode === "connect") return; // connect mode owns clicks while on (Part 3)
+    if (appState.mode === "drill" || appState.mode === "bolt") return; // drill/bolt modes own clicks while on (Part 4)
     if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 5) return; // drag, not a click
     const rect = appState.renderer.domElement.getBoundingClientRect();
     ptr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;

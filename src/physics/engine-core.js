@@ -1,9 +1,9 @@
 // src/physics/engine-core.js — UNIVERSAL ENGINE CORE: STUB ONLY.
 // ENGINE-CORE INTERFACE (Twin, TWIN-INPUT-HM-ENGINE-CORE-JS-2026-12-09.md):
-// - The block core's input packet is (rpm, load_pct, combustion_peak_bar,
-//   coolant_inlet_C, oil_temp_C, ambient_C); combustion_peak_bar is an INPUT.
+// - The block core's input packet is (rpm, peak_press_bar,
+//   coolant_press_bar, coolant_temp_C, oil_temp_C, ambient_C); peak_press_bar is an INPUT.
 //   The engine core plugs in via the existing pushInput / postMessage JSON
-//   bridge. The engine core must supply at minimum rpm, load, p_max (and
+//   bridge. The engine core must supply at minimum rpm, p_max (and
 //   later p(theta), torque, IMEP, gas temperatures). The packet SHAPE is
 //   already there; the Twin defines the VALUES, not the shape.
 // - PARITY RULE (standing): the JS engine core is seeded from the SIL plant

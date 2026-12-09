@@ -4,9 +4,17 @@
 // an argument instead of reading the app-global activeConfig.
 
 import { METAL_MATERIALS } from "../materials/index.js";
+import { REAL_ENGINE_PRESETS } from "./presets.js";
 
-export function parseRealEngineConfigJson(rawObj, baseConfig) {
-  const merged = structuredClone(baseConfig);
+// Default base config when the caller passes none: the Phase 1 generic
+// default (Custom_Foundation_1Cyl). The one-arg call used to throw
+// (structuredClone(undefined)) — any payload with engine_name died.
+const DEFAULT_BASE_CONFIG = () => structuredClone(
+  REAL_ENGINE_PRESETS.find((p) => p.key === "custom_foundation_1cyl").config
+);
+
+export function parseRealEngineConfigJson(rawObj, baseConfig = null) {
+  const merged = structuredClone(baseConfig ?? DEFAULT_BASE_CONFIG());
   const src = rawObj.engine || rawObj.block || rawObj;
   const mapNum = (destKey, ...srcKeys) => {
     for (const sk of srcKeys) if (src[sk] !== undefined && Number.isFinite(Number(src[sk]))) { merged[destKey] = Number(src[sk]); return; }

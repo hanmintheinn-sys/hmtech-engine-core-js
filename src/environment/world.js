@@ -22,7 +22,7 @@ export const WORLD_BOUNDARY_VERSION = "1.0.0";
 
 // Standard gravity (m/s²) — a defined constant (9.80665 exact by
 // definition), VERIFIED. The world owns gravity; no core defines it.
-// The block core does not consume it; the mount-tilt step does.
+// The block core does not consume it; the live mount step does.
 export const STANDARD_GRAVITY_M_S2 = 9.80665;
 
 // Dry-air gas constant (J/kg·K) — a universal physics constant, global maths.
@@ -51,8 +51,12 @@ export const WORLD_PRESETS = Object.freeze({
 
 // Build a world from a preset name ("AUNGPAN" | "STANDARD") or a preset
 // object. Derived air density comes from the ideal-gas law — global maths
-// inside the environment, never inside a core.
-export function createWorld(preset = "AUNGPAN") {
+// inside the environment, never inside a core. Default preset is STANDARD
+// (101.325 kPa): the Phase 1 file's own values are the base (Twin-
+// independence, Han 2026-12-09 23:39, binding) — AUNGPAN stays a preset.
+// mountType is the fitted mount (Phase 1 worldEnv.mountType, default
+// "rubber"); the live mount step reads it from here.
+export function createWorld(preset = "STANDARD", mountType = "rubber") {
   const p = typeof preset === "string" ? WORLD_PRESETS[preset] : preset;
   if (!p) throw new Error(`Unknown world preset: ${preset}`);
   const ambient_K = p.ambient_C + 273.15;
@@ -64,6 +68,7 @@ export function createWorld(preset = "AUNGPAN") {
     ambient_kPa: p.ambient_kPa,
     air_density_kg_m3: Number(air_density_kg_m3.toFixed(3)),
     gravity_m_s2: STANDARD_GRAVITY_M_S2,
+    mountType: p.mountType ?? mountType,
     humidity_pct: null, // GAP — no source; never invented
     note: p.note
   });

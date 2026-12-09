@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { el } from "../utils.js";
 import { appState } from "../state.js";
 import { selectPart, clearSelection, applyPartScale } from "../three/pick.js";
+import { pushHistory } from "./history.js";
 
 function fmtScale(s) { return `${s.x.toFixed(2)} × ${s.y.toFixed(2)} × ${s.z.toFixed(2)}`; }
 
@@ -44,9 +45,13 @@ export function syncBuilderSize() {
 
 // Select a part root (or null to deselect). Uses pick.js state + helper,
 // then syncs this inspector (its layer label comes from the part root).
+// Part 4: the selection's scale is recorded as the history baseline —
+// a scale change pushes one entry (baseline -> new scale) on "change".
+let scaleBefore = null;
 export function selectBuilderPart(root) {
-  if (!root) { clearSelection(); return; }
+  if (!root) { clearSelection(); scaleBefore = null; return; }
   selectPart(root);
+  scaleBefore = root.scale.clone();
   syncBuilderInspector();
 }
 
@@ -56,7 +61,29 @@ function clampScale(v) {
   return Math.min(3, Math.max(0.1, n));
 }
 
-export function initInspectorControls({ onRemove, onClear }) {
+export function initInspectorControls({ onRemove, onClear, history }) {
+  // Part 4: one history entry per scale change (baseline -> new scale),
+  // pushed on the "change" event (blur / Enter) — not per keystroke.
+  const pushScaleEntry = () => {
+    const sel = appState.selectedPart;
+    if (!sel || !history || !scaleBefore) return;
+    const now = sel.mesh.scale.clone();
+    if (now.equals(scaleBefore)) return;
+    const before = scaleBefore.clone(), after = now.clone();
+    const mesh = sel.mesh;
+    pushHistory(history, `scale ${sel.name}`, () => {
+      mesh.scale.copy(before);
+      appState.partScales[mesh.name] = { x: before.x, y: before.y, z: before.z };
+      if (appState.pickHelper) appState.pickHelper.update();
+      syncBuilderInspector();
+    }, () => {
+      mesh.scale.copy(after);
+      appState.partScales[mesh.name] = { x: after.x, y: after.y, z: after.z };
+      if (appState.pickHelper) appState.pickHelper.update();
+      syncBuilderInspector();
+    });
+    scaleBefore = after;
+  };
   const readScales = () => ({
     x: el("partScaleX").value, y: el("partScaleY").value, z: el("partScaleZ").value
   });
@@ -69,6 +96,7 @@ export function initInspectorControls({ onRemove, onClear }) {
       el("partScaleNow").textContent = fmtScale(s);
       syncBuilderSize();
     });
+    el(id).addEventListener("change", pushScaleEntry);
   });
   el("partScaleUni").addEventListener("input", (e) => {
     const sel = appState.selectedPart;
@@ -82,13 +110,30 @@ export function initInspectorControls({ onRemove, onClear }) {
     el("partScaleNow").textContent = fmtScale(s);
     syncBuilderSize();
   });
+  el("partScaleUni").addEventListener("change", pushScaleEntry);
   el("partScaleReset").addEventListener("click", () => {
     const sel = appState.selectedPart;
     if (!sel) return;
+    const before = sel.mesh.scale.clone();
+    const mesh = sel.mesh;
     delete appState.partScales[sel.mesh.name];
     sel.mesh.scale.set(1, 1, 1);
     if (appState.pickHelper) appState.pickHelper.update();
     syncBuilderInspector();
+    if (history && !before.equals(mesh.scale)) {
+      pushHistory(history, `scale reset ${sel.name}`, () => {
+        mesh.scale.copy(before);
+        appState.partScales[mesh.name] = { x: before.x, y: before.y, z: before.z };
+        if (appState.pickHelper) appState.pickHelper.update();
+        syncBuilderInspector();
+      }, () => {
+        mesh.scale.set(1, 1, 1);
+        delete appState.partScales[mesh.name];
+        if (appState.pickHelper) appState.pickHelper.update();
+        syncBuilderInspector();
+      });
+      scaleBefore = mesh.scale.clone();
+    }
   });
   el("partDeselect").addEventListener("click", () => selectBuilderPart(null));
   el("partRemove").addEventListener("click", () => onRemove());
