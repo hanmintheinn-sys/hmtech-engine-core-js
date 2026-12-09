@@ -1,0 +1,271 @@
+# REFACTOR REPORT — HMTech Engine Core JS
+
+Date: 2026-12-09. Basis: `hm_engine_block_foundation_17_4jli.html`
+(138,370 B, md5 `53582e1e48821238efea11288bc46c7b`, 2,565 lines).
+Input re-verified UNCHANGED at the end of this refactor (same md5).
+
+## What was done
+
+The basis single-file workbench (one `<style>` + one 1,935-line
+`<script type="module">`) was split into ES modules, behaviour-identical,
+plus the Home page (UI-track input, see below). No values changed except
+Twin corrections F1/F2 on the HMTECH-1CYL preset (documented below).
+Everything else is a verbatim copy with seam edits only (module-scope
+globals → `src/state.js`; DOM/THREE out of the block core; UI sync moved
+to `src/ui/readouts.js`; animation driver moved to `src/animation/flow.js`).
+
+## File list + line counts (`wc -l`)
+
+| File | Lines | Notes |
+|---|---|---|
+| `index.html` | 147 | Home page (NEW, UI track) |
+| `workbench.html` | 635 | Foundation shell: head + importmap + style + body verbatim, `src/main.js` only |
+| `src/main.js` | 89 | wiring + boot (1KD-FTV, X-Ray Flow) |
+| `src/state.js` | 44 | former module-scope globals, explicit |
+| `src/utils.js` | 7 | el / clamp / DEG2RAD / RAD2DEG |
+| `src/config/coordinate.js` | 17 | Option-A standard, verbatim |
+| `src/config/presets.js` | 107 | 6 presets (1CYL: F1/F2 Twin-corrected) |
+| `src/config/sanitize.js` | 55 | sanitizeConfig, verbatim |
+| `src/config/parse.js` | 40 | JSON parse + aliases, verbatim |
+| `src/config/schema.js` | 43 | schema mirroring sanitize clamps |
+| `src/config/grades.js` | 51 | VERIFIED / SINGLE-SOURCE / EST / GAP |
+| `src/config/index.js` | 9 | re-exports + DEFAULT_CONFIG (1KD) |
+| `src/materials/index.js` | 34 | 5 alloys, verbatim |
+| `src/geometry/helpers.js` | 51 | rounded-rect / tube / signed volume |
+| `src/geometry/flow-stream.js` | 39 | flow-stream tube + particles |
+| `src/geometry/block-builder.js` | 838 | builder §4A–4G, verbatim |
+| `src/geometry/index.js` | 4 | re-exports |
+| `src/physics/block-core.js` | 149 | HMBlockPhysicsCore, PURE |
+| `src/physics/engine-core.js` | 57 | HMEngineCore, STUB ONLY |
+| `src/physics/index.js` | 3 | re-exports |
+| `src/environment/fluids.js` | 17 | Vogel viscosity + fluid constants |
+| `src/environment/index.js` | 2 | re-exports |
+| `src/animation/flow.js` | 83 | flow/thermal/vibration, verbatim |
+| `src/animation/kinematics.js` | 68 | crank kinematics shell, GREENFIELD |
+| `src/animation/index.js` | 3 | re-exports |
+| `src/three/scene.js` | 66 | renderer/scene/camera/lights |
+| `src/three/view-tools.js` | 47 | dispose / wireframe / edges / focus |
+| `src/three/cutaway.js` | 59 | section cutaway planes |
+| `src/three/caliper.js` | 49 | 2-point caliper |
+| `src/three/export.js` | 84 | GLB / STL / manifest export |
+| `src/three/index.js` | 6 | re-exports |
+| `src/ui/toast.js` | 13 | toast + status line |
+| `src/ui/readouts.js` | 136 | static readouts / form sync / telemetry |
+| `src/ui/bindings.js` | 204 | all event wiring |
+| `src/ui/index.js` | 4 | re-exports |
+| `src/` JS total | 2,478 | 34 modules |
+
+## Checks done (this refactor)
+
+- `node --check` on all 34 `.js` modules: **34/34 PASS** (Node v24.22.1).
+- Static import check: every relative import resolves to an existing file;
+  every imported name exists as an export in its target: **NONE missing**.
+- Workbench fidelity (mechanical diff): `<style>` verbatim, importmap
+  verbatim, HTML body verbatim except the one added `⌂ Home` link;
+  only 2 `<script>` tags (importmap + `src/main.js`); every element id
+  referenced by JS exists in the body (dynamic cutaway ids excepted).
+- Block core purity: `src/physics/block-core.js` contains no `document`,
+  no `THREE`, no `window`, no app state (header comment only).
+- Engine core: no invented cycle numbers; `step` / `pressureAtTheta` /
+  `torqueNm` / `imepBar` all throw `NOT_IMPLEMENTED`.
+- Smoke test (pure modules, Node): presets load (6, 1KD first); 1CYL
+  material `cast_iron_gg25`, balancerMode `single`; sanitize V7→8,
+  inline12→8, 1CYL stays 1; JSON alias parse works; Vogel μ(95 °C) =
+  3.80 mPa·s, μ(90 °C) = 4.33 mPa·s; `getLastOutput()` returns a clone;
+  no-context `step()` returns `{}` (no crash — bug found and fixed, below).
+- Parity smoke test vs an independent Python replica of the basis
+  formulas — 1KD, 2000 rpm / 50% load / 115 bar / 82 °C coolant /
+  95 °C oil, displacement 2.984 L: **every value EXACT** —
+  oil 2.80/2.77 bar, flow 19.4 L/min, μ 3.80 mPa·s, Re 7232;
+  coolant 54.4 L/min, out 91.7 °C, heat 34.8 kW; liner 138.7 °C,
+  deck 152.7 °C, skirt 93.0 °C, bore Δ +125.4 µm, deck Δ +373.7 µm;
+  peak force 83.2 kN, web stress 67.4 MPa, SF 3.71, deck defl 2.12 µm.
+- 1CYL (Twin-corrected GG25) run, 3000 rpm / 80% / 150 bar, disp 0.296 L:
+  oil 3.98/3.96 bar, flow 16.8 L/min, Re 9249; liner 154.4 °C,
+  bore Δ +115.3 µm; force 71.7 kN, stress 117.6 MPa, SF 2.13.
+- Two real defects found by the smoke test and fixed in the refactor:
+  1. `src/geometry/helpers.js` — `makeTubeBetween` / `signedVolumeMm3`
+     were not exported (only the first function got the prefix); the
+     builder imports both. Fixed, re-checked.
+  2. `src/physics/block-core.js` — `step()` with no context threw
+     `TypeError` reading `cfg.material` before the mass-report guard.
+     Fixed: early `if (!cfg || !mr) return this.output;`.
+
+## NOT checked here (manager verification)
+
+- **Browser boot check NOT done in this subagent** (no live browser):
+  1KD default render, physics step running, console errors 0 — to be
+  verified first-hand by the manager on the Pages deploy.
+- **GitHub repo + Pages deploy NOT done** (out of scope for this
+  subagent): repo `hmtech-engine-core-js` (hanmintheinn-sys, Public),
+  Pages main/root, HTTP 200 — manager does this.
+
+## Twin corrections F1/F2 (HMTECH-1CYL preset)
+
+Source (read first-hand): `~/workspace/goals/hmtech-digital-twin-v1/files/TWIN-INPUT-HM-ENGINE-CORE-JS-2026-12-09.md`
+(md5 `48dc9e27`, 94 lines; Twin check vs live DESIGN 5e429eb4, sweep 121/0/3).
+These OVERRIDE the earlier "copy 1CYL A356-T6 as-is" instruction, for
+these two fields only. Basis originals are recorded in the config comments.
+
+- **F1 material: `alu_a356_t6` → `cast_iron_gg25` (GG25 class).**
+  Twin's BLOCK is cast iron (diesel block/head cast iron); A356-T6 is the
+  gasoline HEAD material, not the block.
+- **F2 balancerMode: `"na"` → `"single"` (counter-rotating).**
+  Twin balancer.json: count 1, single balance shaft, k_bal 0.50,
+  counter-rotating at crank speed, eccentric radius 30 mm, gear 40/40 = 1.0.
+  balBoreD/bal1Y/bal1Z kept as basis values (unchanged).
+- **Confirmed correct, kept as-is:** bore 78.0 / stroke 62.0, layout
+  inline, cylCount 1, bankAngleDeg 0, inBlockCam `"na"` (Twin is DOHC).
+- **Twin GAP — graded GAP / block-owned in `src/config/grades.js`,
+  NEVER cited as Twin values:** deckHeight 166.0 (implies compH 33.0;
+  Twin compH is GAP, Factory default 34.0 gives 167 — Twin must derive
+  compH), mainBore 40.0, boreSpacing 88.0, skirtDepth 48.0, wallThick 9.0,
+  jacketGap 8.5, linerThick 4.0, camY 75 / camZ -55 / camBoreD 36,
+  oilMainY 46 / oilMainZ -56 / oilMainD 10, waterInletD 28, freezePlugD 26,
+  jacketDepthPct 75, headBoltsPerCyl 4, mainBoltStyle 4bolt,
+  deckStyle semi_closed, oilSquirters true. These are BLOCK-CAD values
+  (this project's own domain), not Twin leaves.
+- **Grading:** bore/stroke + inBlockCam + corrected material +
+  corrected balancerMode = VERIFIED (Twin-checked); the GAP list above =
+  GAP; the other 5 presets = SINGLE-SOURCE (basis only, no independent
+  OEM source cited); empirical constants = EST (list below).
+- The other 5 presets are untouched by this input — copied exactly.
+
+## Engine-core interface (Twin)
+
+Recorded in `src/physics/engine-core.js` header + here; no values invented.
+
+- Block-core input packet is (rpm, load_pct, combustion_peak_bar,
+  coolant_inlet_C, oil_temp_C, ambient_C); combustion_peak_bar is an
+  INPUT. The engine core plugs in via the existing pushInput/postMessage
+  JSON bridge. It must supply at minimum rpm, load, p_max (later p(θ),
+  torque, IMEP, gas temperatures). The packet SHAPE is already there;
+  the Twin defines the VALUES, not the shape.
+- Parity rule (standing): JS engine core seeded from SIL plant (JS, 0D)
+  but Twin Py core stays source of truth; trusted only when it proves
+  parity (same config → same p(θ)/torque/IMEP within Twin tolerances).
+  No parity, no trust.
+- Scope: prove the full loop on the 1-cyl first, then expand to
+  universal. The 1-cyl flow guardrail stands: nothing here breaks the
+  Twin's 1-cyl sweep (121/0/3).
+- Twin-owned vs block-owned: Twin owns bore/stroke/CR, valve/cam timing,
+  Wiebe sets, fuel systems, gas exchange, pressure/torque physics.
+  Block project owns casting geometry. A value lives in exactly one place.
+- Do NOT invent engine-core config values now — the Twin will supply
+  HMTECH-1CYL engine-core values (bore/stroke/CR, rod, valve timing,
+  Wiebe sets, fuel systems, graded) on request when the engine core lands.
+  The stub stays a stub.
+
+## Animation: GREENFIELD, not a refactor (3D-track input)
+
+First-hand check of the basis: `theta` / `crankAngle` / `crank_angle`
+count = **0**; no piston-motion code, no cam/valve motion anywhere (only
+"Piston Cooling Oil Squirter" as a part name). The render loop only calls
+`physicsCore.step(dt)` + orbit + render. So `src/animation/` does NOT
+"extract" piston/cam motion — there is none. What the basis DID have
+(flow particles, thermal heatmap, firing-pulse micro-vibration) is kept
+verbatim in `src/animation/flow.js`, driven only by block-core output.
+
+Kinematics spec (`src/animation/kinematics.js`, Twin-verified firsthand,
+phone-checked in the 40-GLB scene) for when the engine core lands:
+crank angle is the master clock; piston/valve motion follows Twin
+kinematics exactly — cam = crank/2, piston positions exact at 5 crank
+angles; NO keyframes, easing, smoothing or interpolation between computed
+points; smoke behaviour from Twin values (diesel smoke, gasoline
+no-smoke). The crank-driven motion is left as an interface awaiting the
+engine core — no fake motion is implemented now.
+
+## Frame (3D-track input)
+
+Already consistent — Option-A kept. The basis carries COORDINATE_STANDARD
+(id `HMTECH_OPTION_A_RIGHT_HANDED`, v1.0.0): X +X front/pulley, Y +Y
+crank_to_deck, Z -Z intake/+Z exhaust; authoring mm, export m
+(mm_to_m 0.001); twin_mirror_map
+`(x, y, z)_Factory -> (z, y, x)_Twin [1u=100mm]`. The HTML frame IS the
+Factory frame, matching the Twin's existing Factory→Twin converter
+(mirror + scale). Kept as-is; every export payload carries
+coordinate_standard + the mirror-map note (GLB via `grp.userData`,
+manifest JSON via its `coordinate_standard` field).
+
+**Frame gate: OPEN** — the conversion is pinned for the Twin scene by
+the Twin first-hand; until then the frame gate stays open.
+
+Twin GLB consumption (recorded in `src/three/export.js` header):
+world-frame only — apply node transforms before measuring extents (raw
+local coords give wrong dims); placements baked into vertices with
+(0,0,0) node translation. Reference set: 24 live GLBs + the 40-GLB scene
+(md5 `f33682c4`, phone-verified "LOADED 40 GLB(S), 0 FAILED"). Factory
+GLBs need Twin first-hand verification before entering the scene — never
+take them straight in.
+
+## Home page + workbench split (UI-track input)
+
+The foundation file is a desktop CAD workbench (3-column grid, toolbar,
+panels) — it opens FROM the Home page, it is not the Home page.
+`index.html` is now the Home page (HMV2 pattern: header with title +
+status, square icon tiles at most 3 columns in portrait, footer with
+copyright; fixed screen, no scroll on Home; portrait/landscape
+responsive; native `<a href>` navigation, no SPA router; no Three.js,
+no physics, no script at all). The workbench lives in `workbench.html`
+(same directory, same importmap, same `src/` modules) with a minimal
+additive `⌂ Home` link in its topbar.
+
+Home tiles (8), each with a one-line honest status:
+
+1. Block Workbench → `workbench.html` — REAL
+2. 3D Viewer → `workbench.html` — REAL
+3. Engines / Config → `workbench.html#tabPresets` — REAL (6 presets)
+4. Physics Core → `workbench.html#tabPhysics` — REAL (block core)
+5. Environment → `workbench.html#tabFluid` — REAL (ambient, oil/coolant)
+6. Animation Physics → `workbench.html` — GREENFIELD (crank kinematics await engine core)
+7. Universal Engine Core → `workbench.html#tabBackend` — STUB (never claimed LIVE)
+8. Export → `workbench.html#tabExport` — REAL (GLB/STL/manifest)
+
+Hash deep-links (`#tabPhysics` etc.) activate the matching workbench
+panel tab at boot (small additive `activateHashTab()` in `src/main.js`);
+no separate pages were invented for tracks that do not exist yet.
+
+Workbench on phone: the basis ALREADY collapses (verified first-hand in
+its CSS): `@media (max-width: 980px)` — single-column grid, panels
+become fixed drawers opened by the mobile dock buttons
+(`data-mob` + `mob-open`), top toolbar scrolls (`overflow-x: auto`),
+render loop pauses when hidden (`document.hidden`). All kept as-is;
+desktop layout untouched.
+
+## Open items
+
+1. **Frame gate (OPEN):** Twin pins the Factory→Twin conversion for the
+   scene first-hand. Until then exports carry the note and the gate stays open.
+2. **Empirical constants (EST, values unchanged):** heat 28.0 kW scale;
+   web stress ×1.45; deck deflection ×18; liner-temp 0.42 / 18×load;
+   deck-temp 16×load; oil flow 3.6 + cyl×1.15, squirters ×1.18;
+   oil pressure (rpm/900)×1.95×(μ/0.010)^0.45, rear drop ×4.5;
+   coolant flow 12.0 + cyl×3.8; Vogel 0.0038·exp(920/(T+95)−920/190);
+   animation flow 0.42/0.36, vibration freq/amp factors, thermal
+   exaggeration ×2.5. Full list in `src/config/grades.js`.
+3. **Engine-core stub:** `HMEngineCore` throws NOT_IMPLEMENTED until the
+   Twin supplies graded 1CYL values. No fake numbers.
+4. **1CYL GAP values:** block-owned (see Twin corrections section);
+   deckHeight/compH must be derived by the Twin, never copied as a Twin value.
+5. **STL frame note:** binary STL has no metadata channel — the STL
+   export carries no frame note (mm units are in the `_mm.stl` filename);
+   GLB + manifest carry it.
+6. **ambient_C:** carried in the input packet but the block core's
+   `step()` never consumes it (basis behaviour, kept — not a fix).
+7. **Library lane (separate chat, 2026-12-09 11:52):** delivered
+   `LIBRARY-ASSEMBLY-1KD-FTV.md` + `library-assembly-1kd-ftv.json`
+   (17 components, 106 values: 12 VERIFIED / 93 SINGLE-SOURCE / 1 GAP;
+   MAP + IAT carry no usable transfer; never-invent list of 13 items).
+   Foundation presets are block/geometry only — NO component slots yet,
+   so nothing from it is wired in today; recorded here, not acted on.
+
+## Follow-ups (manager routes; not acted on now)
+
+- **UI-track verification:** the UI Development chat owns first-hand
+  verification of `src/ui/` + the Home page and the phone check on the
+  Pages deploy (portrait tiles, workbench panels, render, console errors).
+- **3D-track offer:** the 3D Models & Animation chat offers to own the
+  animation-core kinematics spec and verify Twin kinematics for the 3D
+  track when those tracks are reached.
+
+## END OF FILE

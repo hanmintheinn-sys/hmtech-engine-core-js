@@ -1,0 +1,43 @@
+// src/config/schema.js — config field schema (mirrors sanitizeConfig clamps/enums).
+// The schema documents the basis sanitizeConfig() rules; sanitizeConfig()
+// itself remains the enforcement point (src/config/sanitize.js).
+
+export const CONFIG_SCHEMA = Object.freeze({
+  engine_name: { type: "string" },
+  layout: { type: "enum", values: ["inline", "v_angle", "boxer"], def: "inline" },
+  cylCount: { type: "int", min: 1, max: 12, def: 4 },
+  bankAngleDeg: { type: "number", min: 15, max: 165, def: 90 },
+  bankOffsetX: { type: "number", min: 0, max: 45, def: 20 },
+  bore: { type: "number", min: 35, max: 165, def: 96 },
+  stroke: { type: "number", min: 30, max: 180, def: 103 },
+  boreSpacing: { type: "number", min: 45, max: 200, def: 108 },
+  deckHeight: { type: "number", min: 100, max: 420, def: 256 },
+  skirtDepth: { type: "number", min: 25, max: 140, def: 76 },
+  mainBore: { type: "number", min: 28, max: 120, def: 66 },
+  wallThick: { type: "number", min: 6, max: 28, def: 11 },
+  jacketGap: { type: "number", min: 4, max: 24, def: 10 },
+  linerThick: { type: "number", min: 2, max: 12, def: 4.5 },
+  deckStyle: { type: "enum", values: ["closed_deck", "semi_closed", "open_deck"], def: "closed_deck" },
+  material: { type: "enum", values: ["cast_iron_gg25", "cgi_450", "alu_a356_t6", "billet_6061_t6", "magnesium_aj62"], def: "cast_iron_gg25" },
+  mainBoltStyle: { type: "enum", values: ["2bolt", "4bolt", "6bolt_cross"], def: "4bolt" },
+  headBoltsPerCyl: { type: "enum", values: [4, 6], def: 4 },
+  inBlockCam: { type: "enum", values: ["enabled", "na"], def: "na" },
+  camY: { type: "number", min: -60, max: 260, def: 112 },
+  camZ: { type: "number", min: -160, max: 160, def: 0 },
+  camBoreD: { type: "number", min: 22, max: 75, def: 48 },
+  camLifterBosses: { type: "boolean", def: false },
+  balancerMode: { type: "enum", values: ["na", "single", "dual"], def: "na" },
+  balBoreD: { type: "number", min: 18, max: 65, def: 36 },
+  bal1Y: { type: "number", min: -95, max: 180, def: 28 },
+  bal1Z: { type: "number", min: -180, max: 180, def: -82 },
+  bal2Y: { type: "number", min: -95, max: 180, def: 52 },
+  bal2Z: { type: "number", min: -180, max: 180, def: 82 },
+  oilMainY: { type: "number", min: -20, max: 220, def: 68 },
+  oilMainZ: { type: "number", min: -170, max: 170, def: -70 },
+  oilMainD: { type: "number", min: 6, max: 24, def: 13 },
+  oilFilterSide: { type: "enum", values: [-1, 1], def: -1 },
+  oilSquirters: { type: "boolean", def: true },
+  jacketDepthPct: { type: "number", min: 40, max: 95, def: 78 },
+  waterInletD: { type: "number", min: 18, max: 60, def: 36 },
+  freezePlugD: { type: "number", min: 16, max: 50, def: 34 }
+});

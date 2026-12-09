@@ -1,0 +1,44 @@
+// src/state.js — the former module-scope globals of the basis, made explicit.
+// The basis single file shared activeConfig / buildState / uiState / scene
+// objects as module-scope lets. This module is that shared state, nothing
+// more: every other module reads/writes appState fields instead of globals.
+// The block physics core is the exception — it stays PURE and never imports
+// this file (it receives {config, massReport, material} via setContext).
+
+import { DEFAULT_CONFIG } from "./config/index.js";
+
+export const appState = {
+  activeConfig: structuredClone(DEFAULT_CONFIG),
+uiState: {
+  viewMode: "xray",
+  castingOpacity: 0.26,
+  wireframe: false,
+  edges: false,
+  heatmap: false,
+  caliper: false,
+  simRunning: true,
+  flowParticleSize: 4.5,
+  layers: { casting: true, liners: true, caps: true, bolts: true, water: true, oil: true, flow: true, hardpoints: false }
+},
+buildState: {
+  layers: {},
+  oilStreams: [],
+  waterStreams: [],
+  linerMeshes: [],
+  deckMeshes: [],
+  jacketMeshes: [],
+  castingMaterials: [],
+  hardpoints: {},
+  clearances: [],
+  massReport: null
+},
+  scene: null,
+  camera: null,
+  orbit: null,
+  renderer: null,
+  blockRoot: null,
+  caliperGroup: null,
+  envRT: null,
+  iblEnabled: true,
+  physicsCore: null
+};

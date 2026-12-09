@@ -1,0 +1,136 @@
+// src/ui/readouts.js — static readouts, form sync, physics sliders, live telemetry (basis §5/§6, verbatim).
+// updateAllStaticReadouts / syncFormFromConfig / readConfigFromForm come
+// from basis §6. syncPhysicsSlidersFromInput and updateLiveTelemetryUI were
+// methods of HMBlockPhysicsCore in the basis — they are DOM code, so they
+// live here now; main.js calls them after every physics step.
+
+import * as THREE from "three";
+import { el } from "../utils.js";
+import { appState } from "../state.js";
+
+export function updateAllStaticReadouts() {
+  const cfg = appState.activeConfig;
+  const mr = appState.buildState.massReport;
+
+  // Bounding box & triangle stats
+  let tris = 0;
+  const box = new THREE.Box3();
+  blockRoot.traverse(c => {
+    if (c.isMesh && !c.userData.__edge && c.geometry?.attributes?.position) {
+      tris += c.geometry.index ? (c.geometry.index.count / 3) : (c.geometry.attributes.position.count / 3);
+      box.expandByObject(c);
+    }
+  });
+  const sz = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
+  el("hudMass").textContent = `${mr.dry_mass_kg.toFixed(1)} kg`;
+  el("hudTris").textContent = Math.round(tris).toLocaleString();
+  el("hudBbox").textContent = `${sz.x.toFixed(0)}×${sz.y.toFixed(0)}×${sz.z.toFixed(0)} mm`;
+  el("dispBadge").textContent = `${mr.displacement_L.toFixed(2)} L`;
+
+  // Cam & Balancer badges
+  el("camStatusBadge").textContent = cfg.inBlockCam === "enabled" ? `OHV (${cfg.camY},${cfg.camZ})` : "N/A";
+  el("camStatusBadge").className = `badge ${cfg.inBlockCam === "enabled" ? "badge-cyan" : "badge-muted"}`;
+  el("balStatusBadge").textContent = cfg.balancerMode === "na" ? "N/A" : cfg.balancerMode.toUpperCase();
+  el("balStatusBadge").className = `badge ${cfg.balancerMode === "na" ? "badge-muted" : "badge-orange"}`;
+  el("camFieldsBox").style.display = cfg.inBlockCam === "enabled" ? "block" : "none";
+  el("balFieldsBox").style.display = cfg.balancerMode !== "na" ? "block" : "none";
+  el("bal2Group").style.display = cfg.balancerMode === "dual" ? "block" : "none";
+  el("rowBankAngle").style.display = cfg.layout === "v_angle" ? "grid" : "none";
+  el("rowBankOffset").style.display = cfg.layout !== "inline" ? "grid" : "none";
+
+  // Clearances
+  const allOk = appState.buildState.clearances.every(c => c.ok);
+  el("vpHealthBadge").textContent = allOk ? "FOUNDATION VALID" : "CLEARANCE WARN";
+  el("vpHealthBadge").className = `badge ${allOk ? "badge-green" : "badge-orange"}`;
+  el("auxClearanceHost").innerHTML = appState.buildState.clearances.map(c =>
+    `<div class="val-item ${c.ok ? "pass" : "warn"}"><strong>${c.ok ? "✓" : "⚠"} ${c.title}</strong><div class="mono" style="font-size:9.5px;color:var(--text-sec);">${c.detail}</div></div>`
+  ).join("");
+
+  // Metal Physics & Mass tab
+  const m = mr.material;
+  el("matCodeBadge").textContent = m.code;
+  el("metalPropsBox").textContent =
+    `ALLOY        : ${m.name}\n` +
+    `DENSITY (ρ)  : ${m.density_g_cm3.toFixed(2)} g/cm³\n` +
+    `YOUNGS (E)   : ${m.youngs_GPa} GPa | YIELD: ${m.yield_MPa} MPa\n` +
+    `THERMAL (k)  : ${m.thermal_k_WmK} W/m·K | cp: ${m.cp_JkgK} J/kg·K\n` +
+    `CTE (α)      : ${m.cte_ppm_K} ×10⁻⁶ /°C`;
+
+  el("mass_dry").textContent = `${mr.dry_mass_kg.toFixed(2)} kg`;
+  el("mass_wet").textContent = `${mr.wet_mass_kg.toFixed(2)} kg`;
+  el("vol_water").textContent = `${mr.water_jacket_L.toFixed(2)} L`;
+  el("vol_oil").textContent = `${mr.oil_gallery_mL.toFixed(0)} mL`;
+  el("massBreakdownBox").textContent =
+    `DISPLACEMENT : ${mr.displacement_L.toFixed(3)} L (${cfg.cylCount} Cyl ${cfg.layout.toUpperCase()})\n` +
+    `CASTING      : ${mr.breakdown_kg.casting.toFixed(2)} kg (${m.code})\n` +
+    `CYL LINERS   : ${mr.breakdown_kg.liners.toFixed(2)} kg (Steel/Iron)\n` +
+    `MAIN CAPS    : ${mr.breakdown_kg.main_caps.toFixed(2)} kg (Forged Steel)\n` +
+    `BOLTS/PLUGS  : ${mr.breakdown_kg.bolts_plugs.toFixed(2)} kg\n` +
+    `CG (OPT-A)   : (${mr.cg_mm.join(", ")}) mm\n` +
+    `INERTIA Ixx  : ${mr.inertia_kg_m2.Ixx} kg·m²\n` +
+    `INERTIA Iyy  : ${mr.inertia_kg_m2.Iyy} kg·m²\n` +
+    `INERTIA Izz  : ${mr.inertia_kg_m2.Izz} kg·m²`;
+
+  el("hardpointsBox").textContent = JSON.stringify(appState.buildState.hardpoints, null, 2);
+  el("cfgJsonEditor").value = JSON.stringify(cfg, null, 2);
+  el("backendInJson").value = JSON.stringify(appState.physicsCore.input, null, 2);
+}
+
+
+export function syncFormFromConfig(cfg) {
+  for (const [k, v] of Object.entries(cfg)) {
+    const inp = el(`cfg_${k}`);
+    if (!inp) continue;
+    if (inp.type === "checkbox") inp.checked = Boolean(v);
+    else inp.value = String(v);
+  }
+}
+
+
+export function readConfigFromForm() {
+  const next = structuredClone(appState.activeConfig);
+  for (const k of Object.keys(next)) {
+    const inp = el(`cfg_${k}`);
+    if (!inp) continue;
+    if (inp.type === "checkbox") next[k] = inp.checked;
+    else if (inp.type === "number") next[k] = Number(inp.value);
+    else next[k] = inp.value;
+  }
+  return next;
+}
+
+
+export function syncPhysicsSlidersFromInput(input) {
+  const set = (id, v) => { if (el(id) && document.activeElement !== el(id)) el(id).value = String(v); };
+  set("in_rpm", input.rpm); el("lbl_rpm").textContent = String(Math.round(input.rpm));
+  set("in_load", input.load_pct); el("lbl_load").textContent = `${Math.round(input.load_pct)}%`;
+  set("in_pmax", input.combustion_peak_bar); el("lbl_pmax").textContent = `${Math.round(input.combustion_peak_bar)} bar`;
+  set("in_tcool", input.coolant_inlet_C); el("lbl_tcool").textContent = `${Math.round(input.coolant_inlet_C)} °C`;
+  set("in_toil", input.oil_temp_C); el("lbl_toil").textContent = `${Math.round(input.oil_temp_C)} °C`;
+  set("in_exagg", input.thermal_exagg); el("lbl_exagg").textContent = `${Math.round(input.thermal_exagg)}×`;
+  if (el("in_vib")) el("in_vib").checked = Boolean(input.vibration_on);
+}
+
+export function updateLiveTelemetryUI(output, input) {
+  const fs = output.fluid_state, ts = output.thermal_state, ss = output.structural_state;
+  el("out_oilP").textContent = `${fs.oil_pressure_front_bar} / ${fs.oil_pressure_rear_bar} bar`;
+  el("out_oilQ").textContent = `${fs.oil_flow_Lmin} L/m • ${fs.oil_viscosity_mPas}cP`;
+  el("out_watQ").textContent = `${fs.coolant_flow_Lmin} L/m • +${(fs.coolant_outlet_C - fs.coolant_inlet_C).toFixed(1)}°C`;
+  el("out_temp").textContent = `${ts.liner_temp_C}° / ${ts.deck_temp_C}°C`;
+  el("out_exp").textContent = `+${ts.bore_expansion_um} µm`;
+  el("out_sf").textContent = `${ss.peak_firing_force_kN} kN • SF ${ss.safety_factor}`;
+  el("out_sf").style.color = ss.safety_factor >= 2.0 ? "var(--green)" : (ss.safety_factor >= 1.3 ? "var(--orange)" : "#f87171");
+
+  el("hudLiveFlow").textContent =
+    `OIL: ${fs.oil_pressure_front_bar}→${fs.oil_pressure_rear_bar} bar (${fs.oil_flow_Lmin} L/min) | WATER: ${fs.coolant_flow_Lmin} L/min (${fs.coolant_inlet_C}°→${fs.coolant_outlet_C}°C) | BORE ΔD: +${ts.bore_expansion_um} µm | SF: ${ss.safety_factor}`;
+
+  el("physDetailBox").textContent = [
+    `HEAT REJECTION : ${fs.heat_rejected_kW} kW | Re_oil: ${fs.reynolds_oil}`,
+    `DECK GROWTH ΔH : +${ts.deck_expansion_um} µm | SKIRT: ${ts.skirt_temp_C} °C`,
+    `WEB STRESS     : ${ss.main_web_stress_MPa} MPa | DECK DEFL: ${ss.deck_deflection_um} µm`
+  ].join("\n");
+
+  if (el("tabBackend").classList.contains("active")) {
+    el("backendOutJson").textContent = JSON.stringify(output, null, 2);
+  }
+}

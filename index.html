@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HMTECH Engine Core — Home</title>
+  <style>
+    :root {
+      --bg-base: #06090f;
+      --bg-panel: #0d131d;
+      --bg-elev: #141e2e;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e6edf6;
+      --text-sec: #8fa0b5;
+      --text-muted: #58697e;
+      --cyan: #38bdf8;
+      --orange: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg-base); color: var(--text);
+      font-family: var(--font-sans); font-size: 14px;
+    }
+    body {
+      display: flex; flex-direction: column;
+      height: 100vh; height: 100dvh;
+    }
+    header {
+      flex: 0 0 auto; padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 {
+      margin: 0; font-size: 19px; letter-spacing: 0.04em;
+    }
+    header h1 span { color: var(--cyan); }
+    .status {
+      margin-top: 4px; font-family: var(--font-mono); font-size: 11px;
+      color: var(--text-sec);
+    }
+    .status b.real { color: var(--green); }
+    .status b.stub { color: var(--orange); }
+    .status b.greenfield { color: var(--cyan); }
+    main {
+      flex: 1 1 auto; min-height: 0; padding: 14px;
+      display: grid; gap: 10px; align-content: start;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .tile {
+      display: flex; flex-direction: column; justify-content: space-between;
+      aspect-ratio: 1 / 1; padding: 12px; border-radius: 10px;
+      background: var(--bg-panel); border: 1px solid var(--border);
+      color: var(--text); text-decoration: none;
+    }
+    .tile:active { background: var(--bg-elev); border-color: var(--cyan); }
+    .tile .badge {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      color: var(--cyan); letter-spacing: 0.06em;
+    }
+    .tile h2 { margin: 6px 0 4px; font-size: 14px; line-height: 1.25; }
+    .tile p {
+      margin: 0; font-size: 10.5px; line-height: 1.4; color: var(--text-sec);
+    }
+    .tile .state {
+      margin-top: 8px; font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+    }
+    .state.real { color: var(--green); }
+    .state.stub { color: var(--orange); }
+    .state.greenfield { color: var(--cyan); }
+    footer {
+      flex: 0 0 auto; padding: 8px 16px; text-align: center;
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+      border-top: 1px solid var(--border);
+    }
+    @media (orientation: landscape) {
+      main { grid-template-columns: repeat(4, 1fr); }
+      .tile { aspect-ratio: auto; min-height: 110px; }
+    }
+    @media (min-width: 900px) {
+      main { grid-template-columns: repeat(4, 1fr); max-width: 860px; margin: 0 auto; width: 100%; }
+      .tile { aspect-ratio: 1 / 1; }
+      header, footer { max-width: 860px; margin: 0 auto; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>HMTECH <span>ENGINE CORE</span></h1>
+    <div class="status">Block core <b class="real">REAL</b> &middot; Engine core <b class="stub">STUB</b> &middot; Animation <b class="greenfield">GREENFIELD</b> &middot; Frame Option-A</div>
+  </header>
+  <main>
+    <a class="tile" href="workbench.html">
+      <span class="badge">BLK</span>
+      <h2>Block Workbench</h2>
+      <p>Parametric 3D block CAD + oil/water flow studio. The foundation tool.</p>
+      <span class="state real">REAL</span>
+    </a>
+    <a class="tile" href="workbench.html">
+      <span class="badge">3D</span>
+      <h2>3D Viewer</h2>
+      <p>Three.js r160 viewport, X-ray/glass/cutaway/caliper. Option-A frame, mm.</p>
+      <span class="state real">REAL</span>
+    </a>
+    <a class="tile" href="workbench.html#tabPresets">
+      <span class="badge">ENG</span>
+      <h2>Engines / Config</h2>
+      <p>6 presets: 1KD, HMTECH-1CYL (Twin-corrected), TD42T, LS3 V8, 3.5L V6, EJ20.</p>
+      <span class="state real">REAL</span>
+    </a>
+    <a class="tile" href="workbench.html#tabPhysics">
+      <span class="badge">PHY</span>
+      <h2>Physics Core</h2>
+      <p>Block core: oil hydraulics, coolant, thermal expansion, web load + SF.</p>
+      <span class="state real">REAL</span>
+    </a>
+    <a class="tile" href="workbench.html#tabFluid">
+      <span class="badge">ENV</span>
+      <h2>Environment</h2>
+      <p>Ambient, oil/coolant properties. Vogel viscosity, Hagen-Poiseuille.</p>
+      <span class="state real">REAL</span>
+    </a>
+    <a class="tile" href="workbench.html">
+      <span class="badge">ANI</span>
+      <h2>Animation Physics</h2>
+      <p>Flow particles, thermal colour, vibration live from the block core. Crank kinematics await the engine core.</p>
+      <span class="state greenfield">GREENFIELD</span>
+    </a>
+    <a class="tile" href="workbench.html#tabBackend">
+      <span class="badge">CORE</span>
+      <h2>Universal Engine Core</h2>
+      <p>Interface only (step &rarr; crank angle, p(&theta;), torque). No engine physics yet — Twin supplies values on parity.</p>
+      <span class="state stub">STUB</span>
+    </a>
+    <a class="tile" href="workbench.html#tabExport">
+      <span class="badge">EXP</span>
+      <h2>Export</h2>
+      <p>GLB (m), STL (mm), foundation manifest JSON. Frame note in GLB + manifest.</p>
+      <span class="state real">REAL</span>
+    </a>
+  </main>
+  <footer>&copy; 2026 HMTECH &mdash; Theingabar Automotive Group</footer>
+</body>
+</html>

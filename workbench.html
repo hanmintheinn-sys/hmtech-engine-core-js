@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HM ENGINE BLOCK FOUNDATION PRO — Real Physics, Multi-Cyl Parametric CAD &amp; Internal Flow Studio</title>
+
+  <script type="importmap">
+{
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+
+    :root {
+      --bg-base: #06090f;
+      --bg-panel: #0d131d;
+      --bg-elev: #141e2e;
+      --bg-inset: #05080d;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.45);
+      --text: #e6edf6;
+      --text-sec: #8fa0b5;
+      --text-muted: #58697e;
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --orange: #f59e0b;
+      --orange-dim: rgba(245, 158, 11, 0.15);
+      --red: #ef4444;
+      --red-dim: rgba(239, 68, 68, 0.16);
+      --green: #22c55e;
+      --green-dim: rgba(34, 197, 94, 0.15);
+      --purple: #a78bfa;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+      --top-h: 50px;
+      --bot-h: 26px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg-base); color: var(--text);
+      font-family: var(--font-sans); font-size: 12px;
+      user-select: none; -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 3px; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 312px 1fr 342px;
+      grid-template-rows: var(--top-h) 1fr var(--bot-h);
+      grid-template-areas: "top top top" "left view right" "bot bot bot";
+      width: 100vw; height: 100vh;
+    }
+
+    .topbar {
+      grid-area: top; background: #090e16; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; gap: 8px; overflow-x: auto;
+    }
+    .tb-group { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .brand { display: flex; align-items: center; gap: 8px; padding-right: 10px; border-right: 1px solid var(--border); }
+    .brand-badge {
+      width: 30px; height: 30px; border-radius: 5px;
+      background: linear-gradient(135deg, rgba(56,189,248,0.3), #0b1422);
+      border: 1px solid var(--border-strong); color: var(--cyan);
+      display: grid; place-items: center; font-weight: 800; font-size: 10.5px;
+    }
+    .brand-name { font-weight: 800; letter-spacing: 0.04em; font-size: 12px; }
+    .brand-sub { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 6px; border-radius: 3px; font-family: var(--font-mono);
+      font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; border: 1px solid transparent; white-space: nowrap;
+    }
+    .badge-cyan   { background: var(--cyan-dim);   border-color: var(--border-strong); color: var(--cyan); }
+    .badge-orange { background: var(--orange-dim); border-color: rgba(245,158,11,0.45); color: var(--orange); }
+    .badge-green  { background: var(--green-dim);  border-color: rgba(34,197,94,0.45);  color: var(--green); }
+    .badge-red    { background: var(--red-dim);    border-color: rgba(239,68,68,0.45);  color: #f87171; }
+    .badge-muted  { background: rgba(148,163,184,0.12); border-color: var(--border); color: var(--text-sec); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 5px 8px; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--bg-elev); color: var(--text);
+      font-family: var(--font-sans); font-size: 11px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: 0.12s;
+    }
+    .btn:hover { border-color: rgba(148,163,184,0.45); background: #1d2b40; }
+    .btn.active { background: var(--cyan); color: #051018; border-color: #7dd3fc; font-weight: 700; }
+    .btn-cyan   { background: var(--cyan-dim);   border-color: var(--border-strong); color: var(--cyan); }
+    .btn-orange { background: var(--orange-dim); border-color: rgba(245,158,11,0.45); color: var(--orange); }
+    .btn-green  { background: var(--green-dim);  border-color: rgba(34,197,94,0.45);  color: var(--green); }
+    .btn-danger { background: var(--red-dim);    border-color: rgba(239,68,68,0.45);  color: #f87171; }
+    .btn-sm { padding: 3px 7px; font-size: 10.5px; }
+    .btn-full { width: 100%; }
+
+    input[type="number"], input[type="text"], select, textarea {
+      width: 100%; background: var(--bg-inset); border: 1px solid var(--border);
+      color: var(--text); border-radius: 4px; padding: 4px 6px;
+      font-family: var(--font-mono); font-size: 11px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); margin: 2px 0; }
+    input[type="checkbox"] { accent-color: var(--cyan); cursor: pointer; }
+
+    .panel-left {
+      grid-area: left; background: var(--bg-panel); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .panel-right {
+      grid-area: right; background: var(--bg-panel); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .pane-tabs { display: flex; border-bottom: 1px solid var(--border); background: #090e15; flex-shrink: 0; }
+    .pane-tab {
+      flex: 1; padding: 8px 3px; text-align: center; font-size: 9.5px; font-weight: 700;
+      letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-sec);
+      background: transparent; border: none; border-bottom: 2px solid transparent; cursor: pointer;
+    }
+    .pane-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); background: rgba(56,189,248,0.06); }
+    .pane-body { flex: 1; overflow-y: auto; padding: 10px; }
+    .pane-section { display: none; }
+    .pane-section.active { display: block; }
+
+    .sec-title {
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--cyan); margin: 11px 0 6px; padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .sec-title:first-child { margin-top: 0; }
+
+    .form-row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6px; margin-bottom: 6px; align-items: center; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 6px; }
+    .field-lbl { font-size: 10.5px; color: var(--text-sec); }
+    .mini-lbl { display: block; font-size: 9px; font-family: var(--font-mono); color: var(--text-muted); margin-bottom: 2px; }
+
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+    .kpi-card {
+      background: var(--bg-inset); border: 1px solid var(--border); border-radius: 4px;
+      padding: 6px 7px;
+    }
+    .kpi-card .k-lbl { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-card .k-val { font-size: 13px; font-weight: 800; margin-top: 2px; }
+
+    .val-item {
+      padding: 6px 8px; border-radius: 4px; margin-bottom: 5px;
+      border: 1px solid var(--border); background: var(--bg-inset); font-size: 10.5px; line-height: 1.4;
+    }
+    .val-item.pass { border-left: 3px solid var(--green); }
+    .val-item.warn { border-left: 3px solid var(--orange); }
+    .val-item.fail { border-left: 3px solid var(--red); }
+
+    .code-box {
+      background: var(--bg-inset); border: 1px solid var(--border); border-radius: 4px;
+      padding: 7px; font-family: var(--font-mono); font-size: 10px;
+      color: #b7c7db; max-height: 190px; overflow: auto; white-space: pre; user-select: text;
+    }
+
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+    .preset-btn {
+      padding: 6px 7px; border-radius: 4px; border: 1px solid var(--border);
+      background: #121b29; color: var(--text); text-align: left; cursor: pointer; transition: 0.12s;
+    }
+    .preset-btn:hover { border-color: var(--cyan); background: #19273b; }
+    .preset-btn strong { display: block; font-size: 10.5px; color: var(--cyan); }
+    .preset-btn span { display: block; font-size: 9px; color: var(--text-sec); margin-top: 1px; }
+
+    .layer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+    .layer-chk {
+      display: flex; align-items: center; gap: 5px; padding: 4px 6px;
+      background: var(--bg-inset); border: 1px solid var(--border); border-radius: 4px;
+      font-size: 10.5px; cursor: pointer;
+    }
+
+    .viewport-area {
+      grid-area: view; position: relative; overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #121c2c 0%, #06090f 84%);
+    }
+    #viewportHost { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .vp-hud-tl { position: absolute; top: 10px; left: 10px; z-index: 10; display: flex; gap: 4px; flex-wrap: wrap; }
+    .vp-hud-tr {
+      position: absolute; top: 10px; right: 10px; z-index: 10;
+      background: rgba(6, 9, 15, 0.88); border: 1px solid var(--border);
+      border-radius: 4px; padding: 5px 9px; font-size: 10px; backdrop-filter: blur(8px);
+    }
+    .vp-hud-bl {
+      position: absolute; bottom: 10px; left: 10px; z-index: 10;
+      background: rgba(6, 9, 15, 0.88); border: 1px solid var(--border);
+      border-radius: 4px; padding: 5px 9px; font-size: 9.5px; color: var(--text-sec);
+    }
+    .vp-hud-br { position: absolute; bottom: 10px; right: 10px; z-index: 10; display: flex; gap: 6px; align-items: center; }
+
+    .statusbar {
+      grid-area: bot; background: #070b11; border-top: 1px solid var(--border);
+      padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 10px; color: var(--text-sec);
+    }
+    .toast {
+      position: fixed; bottom: 34px; right: 16px; z-index: 100;
+      background: #121c2a; border: 1px solid var(--border-strong); color: var(--text);
+      padding: 8px 14px; border-radius: 5px; box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+      font-size: 11px; opacity: 0; transform: translateY(8px); pointer-events: none; transition: 0.18s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .mobile-dock { display: none; }
+    @media (max-width: 980px) {
+      .shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: var(--top-h) 1fr 44px var(--bot-h);
+        grid-template-areas: "top" "view" "dock" "bot";
+      }
+      .panel-left, .panel-right {
+        position: fixed; top: var(--top-h); bottom: calc(44px + var(--bot-h));
+        left: 0; right: 0; z-index: 30; display: none; border: none;
+      }
+      .panel-left.mob-open, .panel-right.mob-open { display: flex; }
+      .mobile-dock {
+        grid-area: dock; display: grid; grid-template-columns: repeat(3, 1fr);
+        background: #0a0f17; border-top: 1px solid var(--border);
+      }
+      .dock-btn { background: transparent; border: none; color: var(--text-sec); font-size: 11px; font-weight: 700; cursor: pointer; }
+      .dock-btn.active { color: var(--cyan); background: rgba(56,189,248,0.1); }
+    }
+  
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <a href="index.html" class="btn btn-sm" title="Back to Home">⌂ Home</a>
+      <div class="tb-group">
+        <div class="brand">
+          <div class="brand-badge mono">BLK</div>
+          <div>
+            <div class="brand-name">HM ENGINE BLOCK FOUNDATION PRO</div>
+            <div class="brand-sub">Multi-Cyl CAD • In-Block Cam/Balancer • Real Oil/Water Flow • Physics Core</div>
+          </div>
+        </div>
+        <select id="viewModeSel" style="width:132px;" title="Block Casting Opacity Mode">
+          <option value="solid">Solid Casting</option>
+          <option value="xray" selected>X-Ray Flow View</option>
+          <option value="glass">Glass Shell (Pipe Focus)</option>
+        </select>
+        <button class="btn active" id="btnIblToggle" title="Studio IBL Metallic Reflections">☀ IBL</button>
+        <button class="btn" id="btnEdgesToggle" title="CAD Technical Edges">◫ Edges</button>
+        <button class="btn" id="btnWireToggle" title="Wireframe">◇ Wire</button>
+        <button class="btn" id="btnHeatmapToggle" title="Thermal Liner/Deck Heatmap">🌡 Thermal</button>
+        <button class="btn" id="btnCutawayToggle" title="X/Y/Z Section Cutaway">✂ Cut</button>
+        <button class="btn" id="btnCaliperToggle" title="3D 2-Point Caliper (mm)">📏 Measure</button>
+      </div>
+
+      <div class="tb-group">
+        <span class="badge badge-cyan">OPT-A: +X FRONT | -X BELL | +Y DECK | -Z IN | +Z EX</span>
+        <button class="btn btn-sm btn-green active" id="btnRunPhysicsTop">⏸ Sim: ON</button>
+        <button class="btn btn-sm" id="btnFocusBlock">◎ Focus</button>
+        <button class="btn btn-sm btn-cyan" id="btnTopExportGlb">↓ GLB (m)</button>
+      </div>
+    </header>
+
+    <!-- LEFT PANEL: CONFIG, GEOMETRY, CAM/BALANCER, GALLERIES & BOLTS -->
+    <aside class="panel-left" id="panelLeft">
+      <div class="pane-tabs">
+        <button class="pane-tab active" data-left-tab="arch">Block</button>
+        <button class="pane-tab" data-left-tab="aux">Cam/Bal</button>
+        <button class="pane-tab" data-left-tab="fluid">Oil/Water</button>
+        <button class="pane-tab" data-left-tab="presets">Engines</button>
+      </div>
+      <div class="pane-body">
+        <!-- TAB 1: BLOCK ARCHITECTURE & METAL -->
+        <div class="pane-section active" id="tabArch">
+          <div class="sec-title"><span>Cylinder Layout &amp; Architecture</span><span class="mono" id="dispBadge">0.00 L</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Layout Type</span>
+            <select id="cfg_layout">
+              <option value="inline">Inline (1–8 Cyl)</option>
+              <option value="v_angle">V-Engine (2–12 Even)</option>
+              <option value="boxer">Boxer / Flat 180° (2–12)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Cylinders</span>
+            <input type="number" id="cfg_cylCount" min="1" max="12" step="1" value="4" />
+          </div>
+          <div class="form-row" id="rowBankAngle">
+            <span class="field-lbl">V-Bank Angle (°)</span>
+            <input type="number" id="cfg_bankAngleDeg" min="15" max="180" step="1" value="90" />
+          </div>
+          <div class="form-row" id="rowBankOffset">
+            <span class="field-lbl">Bank X-Stagger (mm)</span>
+            <input type="number" id="cfg_bankOffsetX" min="0" max="45" step="0.5" value="22" />
+          </div>
+
+          <div class="sec-title"><span>Core Dimensions (Option-A mm)</span><span class="mono">EXACT</span></div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Bore (mm)</span><input type="number" id="cfg_bore" min="35" max="165" step="0.5" value="96" /></div>
+            <div><span class="mini-lbl">Stroke (mm)</span><input type="number" id="cfg_stroke" min="30" max="180" step="0.5" value="103" /></div>
+            <div><span class="mini-lbl">Pitch X (mm)</span><input type="number" id="cfg_boreSpacing" min="45" max="200" step="0.5" value="108" /></div>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Deck Y (mm)</span><input type="number" id="cfg_deckHeight" min="100" max="420" step="1" value="256" /></div>
+            <div><span class="mini-lbl">Skirt -Y (mm)</span><input type="number" id="cfg_skirtDepth" min="25" max="140" step="1" value="76" /></div>
+            <div><span class="mini-lbl">Main Ø (mm)</span><input type="number" id="cfg_mainBore" min="28" max="120" step="0.5" value="66" /></div>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Wall Z (mm)</span><input type="number" id="cfg_wallThick" min="6" max="28" step="0.5" value="11" /></div>
+            <div><span class="mini-lbl">Jacket W (mm)</span><input type="number" id="cfg_jacketGap" min="4" max="24" step="0.5" value="10" /></div>
+            <div><span class="mini-lbl">Liner t (mm)</span><input type="number" id="cfg_linerThick" min="2" max="12" step="0.5" value="4.5" /></div>
+          </div>
+
+          <div class="sec-title"><span>Deck, Skirt, Material &amp; Fasteners</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Deck Design</span>
+            <select id="cfg_deckStyle">
+              <option value="closed_deck" selected>Closed Deck (Heavy Diesel/Boost)</option>
+              <option value="semi_closed">Semi-Closed Deck (Kidney Slots)</option>
+              <option value="open_deck">Open Deck (Max Cooling)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Block Alloy</span>
+            <select id="cfg_material">
+              <option value="cast_iron_gg25" selected>Cast Iron GG25 (7.20 g/cm³)</option>
+              <option value="cgi_450">Compacted Graphite CGI-450 (7.10)</option>
+              <option value="alu_a356_t6">Cast Aluminum A356-T6 (2.68)</option>
+              <option value="billet_6061_t6">CNC Billet 6061-T6 (2.70)</option>
+              <option value="magnesium_aj62">Magnesium AJ62 Alloy (1.80)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Main Cap Bolts</span>
+            <select id="cfg_mainBoltStyle">
+              <option value="2bolt">2-Bolt Main Caps</option>
+              <option value="4bolt" selected>4-Bolt Heavy Main Caps</option>
+              <option value="6bolt_cross">6-Bolt Cross-Bolted Skirt</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Head Bolts / Cyl</span>
+            <select id="cfg_headBoltsPerCyl">
+              <option value="4" selected>4-Bolt Pattern (Standard)</option>
+              <option value="6">6-Bolt Pattern (High Boost)</option>
+            </select>
+          </div>
+
+          <div class="sec-title"><span>Visible Sub-Layers</span></div>
+          <div class="layer-grid">
+            <label class="layer-chk"><input type="checkbox" id="vis_casting" checked /> Block Casting</label>
+            <label class="layer-chk"><input type="checkbox" id="vis_liners" checked /> Cyl Liners</label>
+            <label class="layer-chk"><input type="checkbox" id="vis_caps" checked /> Main Caps</label>
+            <label class="layer-chk"><input type="checkbox" id="vis_bolts" checked /> Bolts &amp; Studs</label>
+            <label class="layer-chk"><input type="checkbox" id="vis_water" checked /> Water Jacket</label>
+            <label class="layer-chk"><input type="checkbox" id="vis_oil" checked /> Oil Gallery</label>
+            <label class="layer-chk"><input type="checkbox" id="vis_flow" checked /> Pipe Flow 3D</label>
+            <label class="layer-chk"><input type="checkbox" id="vis_hardpoints" /> Datum Points</label>
+          </div>
+        </div>
+
+        <!-- TAB 2: IN-BLOCK CAMSHAFT & BALANCER SHAFTS -->
+        <div class="pane-section" id="tabAux">
+          <div class="sec-title"><span>In-Block Camshaft (OHV)</span><span class="badge badge-muted" id="camStatusBadge">N/A</span></div>
+          <div class="form-row">
+            <span class="field-lbl">In-Block Cam</span>
+            <select id="cfg_inBlockCam">
+              <option value="na" selected>N/A (OHC / DOHC Head Cam)</option>
+              <option value="enabled">Enabled (Custom Coordinate)</option>
+            </select>
+          </div>
+          <div id="camFieldsBox">
+            <div class="form-row-3">
+              <div><span class="mini-lbl">Cam Y (mm)</span><input type="number" id="cfg_camY" min="-60" max="260" step="1" value="112" /></div>
+              <div><span class="mini-lbl">Cam Z (mm)</span><input type="number" id="cfg_camZ" min="-160" max="160" step="1" value="-68" /></div>
+              <div><span class="mini-lbl">Bore Ø (mm)</span><input type="number" id="cfg_camBoreD" min="22" max="75" step="0.5" value="48" /></div>
+            </div>
+            <label class="layer-chk" style="margin-bottom:8px;"><input type="checkbox" id="cfg_camLifterBosses" checked /> Include Tappet/Lifter Guide Bosses</label>
+          </div>
+
+          <div class="sec-title"><span>Balancer Shafts</span><span class="badge badge-cyan" id="balStatusBadge">DUAL</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Balancer Mode</span>
+            <select id="cfg_balancerMode">
+              <option value="na">N/A (No Balance Shafts)</option>
+              <option value="single">Single Balance Shaft</option>
+              <option value="dual" selected>Dual Counter-Rotating (Lanchester)</option>
+            </select>
+          </div>
+          <div id="balFieldsBox">
+            <div class="form-row">
+              <span class="field-lbl">Shaft Bore Ø (mm)</span>
+              <input type="number" id="cfg_balBoreD" min="18" max="65" step="0.5" value="36" />
+            </div>
+            <div class="mini-lbl" style="color:var(--cyan);margin-top:4px;">SHAFT #1 (INTAKE -Z SIDE)</div>
+            <div class="form-row-3" style="grid-template-columns:1fr 1fr;">
+              <div><span class="mini-lbl">Bal 1 Y (mm)</span><input type="number" id="cfg_bal1Y" min="-95" max="180" step="1" value="28" /></div>
+              <div><span class="mini-lbl">Bal 1 Z (mm)</span><input type="number" id="cfg_bal1Z" min="-180" max="180" step="1" value="-82" /></div>
+            </div>
+            <div id="bal2Group">
+              <div class="mini-lbl" style="color:var(--orange);margin-top:4px;">SHAFT #2 (EXHAUST +Z SIDE)</div>
+              <div class="form-row-3" style="grid-template-columns:1fr 1fr;">
+                <div><span class="mini-lbl">Bal 2 Y (mm)</span><input type="number" id="cfg_bal2Y" min="-95" max="180" step="1" value="52" /></div>
+                <div><span class="mini-lbl">Bal 2 Z (mm)</span><input type="number" id="cfg_bal2Z" min="-180" max="180" step="1" value="82" /></div>
+              </div>
+              <button class="btn btn-sm btn-full" id="btnMirrorBal" style="margin-bottom:8px;">⇄ Mirror Shaft 2 Symmetric to Shaft 1</button>
+            </div>
+          </div>
+
+          <div class="sec-title"><span>Packaging &amp; Clearance Check</span></div>
+          <div id="auxClearanceHost"></div>
+        </div>
+
+        <!-- TAB 3: REAL OIL & WATER CIRCUITS -->
+        <div class="pane-section" id="tabFluid">
+          <div class="sec-title"><span>Main Oil Gallery Circuit</span><span class="badge badge-orange">PRESSURE</span></div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Main Y (mm)</span><input type="number" id="cfg_oilMainY" min="-20" max="220" step="1" value="68" /></div>
+            <div><span class="mini-lbl">Main Z (mm)</span><input type="number" id="cfg_oilMainZ" min="-170" max="170" step="1" value="-70" /></div>
+            <div><span class="mini-lbl">Pipe Ø (mm)</span><input type="number" id="cfg_oilMainD" min="6" max="24" step="0.5" value="13" /></div>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Oil Filter Pad Side</span>
+            <select id="cfg_oilFilterSide">
+              <option value="-1" selected>-Z (Intake Side)</option>
+              <option value="1">+Z (Exhaust Side)</option>
+            </select>
+          </div>
+          <label class="layer-chk" style="margin-bottom:8px;"><input type="checkbox" id="cfg_oilSquirters" checked /> Piston Cooling Oil Squirter Jets</label>
+
+          <div class="sec-title"><span>Water Jacket &amp; Coolant Circuit</span><span class="badge badge-cyan">THERMAL</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Jacket Depth (% Bore)</span>
+            <input type="number" id="cfg_jacketDepthPct" min="40" max="95" step="5" value="78" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Water Pump Inlet Ø</span>
+            <input type="number" id="cfg_waterInletD" min="18" max="60" step="1" value="36" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Core/Freeze Plug Ø</span>
+            <input type="number" id="cfg_freezePlugD" min="16" max="50" step="1" value="34" />
+          </div>
+
+          <div class="sec-title"><span>Internal Pipe Flow Visualization</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Flow Particle Size</span>
+            <input type="range" id="flowSizeSlider" min="2" max="10" step="0.5" value="4.5" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Casting Opacity (<span class="mono" id="castOpacVal">0.26</span>)</span>
+            <input type="range" id="castOpacSlider" min="0.06" max="1.0" step="0.02" value="0.26" />
+          </div>
+        </div>
+
+        <!-- TAB 4: REAL ENGINE PRESETS & JSON CONFIG READER -->
+        <div class="pane-section" id="tabPresets">
+          <div class="sec-title"><span>Real-World Engine Presets</span><span class="mono">6 REAL</span></div>
+          <div class="preset-grid" id="realPresetGrid"></div>
+
+          <div class="sec-title"><span>Real Engine Config Reader (JSON)</span><span class="mono">IMPORT/EXPORT</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px;">
+            <button class="btn btn-sm btn-cyan" id="btnImportCfgFile">↑ Load Config .JSON</button>
+            <button class="btn btn-sm btn-green" id="btnExportCfgFile">↓ Save Config .JSON</button>
+          </div>
+          <textarea id="cfgJsonEditor" rows="10" spellcheck="false" style="user-select:text;font-size:10px;line-height:1.35;"></textarea>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px;">
+            <button class="btn btn-sm btn-orange" id="btnApplyCfgJson">▶ Apply JSON Config</button>
+            <button class="btn btn-sm" id="btnSyncCfgJson">↻ Sync Current</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER 3D VIEWPORT -->
+    <main class="viewport-area">
+      <div id="viewportHost"></div>
+
+      <div class="vp-hud-tl">
+        <button class="btn btn-sm" data-view="iso">ISO</button>
+        <button class="btn btn-sm" data-view="front">+X Front</button>
+        <button class="btn btn-sm" data-view="rear">-X Bell</button>
+        <button class="btn btn-sm" data-view="intake">-Z Intake</button>
+        <button class="btn btn-sm" data-view="exhaust">+Z Exhaust</button>
+        <button class="btn btn-sm" data-view="top">+Y Deck</button>
+        <button class="btn btn-sm" data-view="bottom">-Y Mains</button>
+      </div>
+
+      <div class="vp-hud-tr mono">
+        MASS: <strong style="color:var(--green)" id="hudMass">0.0 kg</strong> |
+        TRIS: <strong style="color:var(--cyan)" id="hudTris">0</strong> |
+        BBOX: <strong style="color:var(--orange)" id="hudBbox">0×0×0 mm</strong>
+      </div>
+
+      <div class="vp-hud-bl mono" id="hudLiveFlow">
+        OIL: 0.0 bar • 0.0 L/min | WATER: 0.0 L/min • 85°C → 92°C | BORE ΔD: +0.0 µm
+      </div>
+
+      <div id="caliperHud" class="mono" style="display:none;position:absolute;top:44px;left:10px;z-index:12;background:rgba(6,9,15,0.92);border:1px solid var(--orange);color:var(--orange);padding:6px 10px;border-radius:4px;font-size:10.5px;"></div>
+      <div id="cutawayHud" style="display:none;position:absolute;top:44px;right:10px;z-index:12;width:236px;background:rgba(9,14,22,0.95);border:1px solid var(--border-strong);border-radius:6px;padding:9px;box-shadow:0 10px 28px rgba(0,0,0,0.6);"></div>
+
+      <div class="vp-hud-br">
+        <span class="badge badge-green" id="vpHealthBadge">FOUNDATION VALID</span>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: PHYSICS CORE, BACKEND I/O, MASS/CG, HARDPOINTS & EXPORT -->
+    <aside class="panel-right" id="panelRight">
+      <div class="pane-tabs">
+        <button class="pane-tab active" data-right-tab="physics">Physics</button>
+        <button class="pane-tab" data-right-tab="metal">Mass/CG</button>
+        <button class="pane-tab" data-right-tab="backend">Core I/O</button>
+        <button class="pane-tab" data-right-tab="export">Export</button>
+      </div>
+      <div class="pane-body">
+        <!-- RIGHT TAB 1: LIVE BACKEND PHYSICS CORE & ANIMATION DRIVER -->
+        <div class="pane-section active" id="tabPhysics">
+          <div class="sec-title"><span>Backend Physics Core Inputs</span><span class="badge badge-green" id="physModeBadge">LIVE</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Engine RPM (<span class="mono" id="lbl_rpm">2200</span>)</span>
+            <input type="range" id="in_rpm" min="0" max="7500" step="50" value="2200" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Engine Load (<span class="mono" id="lbl_load">65%</span>)</span>
+            <input type="range" id="in_load" min="0" max="100" step="1" value="65" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Peak Cyl Press (<span class="mono" id="lbl_pmax">115 bar</span>)</span>
+            <input type="range" id="in_pmax" min="15" max="220" step="5" value="115" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Coolant Inlet (<span class="mono" id="lbl_tcool">82 °C</span>)</span>
+            <input type="range" id="in_tcool" min="20" max="115" step="1" value="82" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Oil Temp (<span class="mono" id="lbl_toil">95 °C</span>)</span>
+            <input type="range" id="in_toil" min="20" max="140" step="1" value="95" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Thermal Visual Exagg (<span class="mono" id="lbl_exagg">0×</span>)</span>
+            <input type="range" id="in_exagg" min="0" max="80" step="5" value="0" />
+          </div>
+          <label class="layer-chk" style="margin-bottom:8px;"><input type="checkbox" id="in_vib" checked /> Firing-Pulse Block Micro-Vibration</label>
+
+          <div class="sec-title"><span>Real-Time Physics Core Output</span><span class="mono">SI / METRIC</span></div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="k-lbl">Oil Press (Front / Rear)</div><div class="k-val mono" style="color:var(--orange)" id="out_oilP">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Oil Flow / Visc</div><div class="k-val mono" style="color:var(--orange)" id="out_oilQ">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Coolant Flow / ΔT</div><div class="k-val mono" style="color:var(--cyan)" id="out_watQ">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Liner / Deck Temp</div><div class="k-val mono" style="color:#fb7185" id="out_temp">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Bore Thermal ΔD</div><div class="k-val mono" style="color:var(--purple)" id="out_exp">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Main Web Load / SF</div><div class="k-val mono" style="color:var(--green)" id="out_sf">--</div></div>
+          </div>
+
+          <div class="sec-title"><span>Live Fluid &amp; Thermal Telemetry</span></div>
+          <div class="code-box" id="physDetailBox" style="max-height:145px;">--</div>
+        </div>
+
+        <!-- RIGHT TAB 2: METAL PHYSICS, VOLUMETRIC MASS, CG & INERTIA -->
+        <div class="pane-section" id="tabMetal">
+          <div class="sec-title"><span>Metal Material Properties</span><span class="mono" id="matCodeBadge">GG25</span></div>
+          <div class="code-box" id="metalPropsBox" style="margin-bottom:8px;">--</div>
+
+          <div class="sec-title"><span>Volumetric Mass, Fluid Cap &amp; Inertia</span><span class="mono">EXACT</span></div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="k-lbl">Dry Block Mass</div><div class="k-val mono" style="color:var(--green)" id="mass_dry">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Wet Mass (+Fluids)</div><div class="k-val mono" style="color:var(--cyan)" id="mass_wet">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Water Jacket Cap</div><div class="k-val mono" style="color:var(--cyan)" id="vol_water">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Oil Gallery Cap</div><div class="k-val mono" style="color:var(--orange)" id="vol_oil">--</div></div>
+          </div>
+          <div class="code-box" id="massBreakdownBox" style="max-height:240px;">--</div>
+        </div>
+
+        <!-- RIGHT TAB 3: BACKEND PHYSICS CORE JSON I/O BRIDGE -->
+        <div class="pane-section" id="tabBackend">
+          <div class="sec-title"><span>Backend Core Input Packet (JSON)</span><span class="mono">IN → CORE</span></div>
+          <div style="font-size:10px;color:var(--text-sec);margin-bottom:5px;">
+            External HMTECH physics engine can push JSON via <code>window.HMBlockPhysicsCore.pushInput(obj)</code> or <code>window.postMessage</code>, or test directly below:
+          </div>
+          <textarea id="backendInJson" rows="7" spellcheck="false" style="user-select:text;font-size:10px;"></textarea>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0 10px;">
+            <button class="btn btn-sm btn-orange" id="btnPushBackendIn">⚡ Push Input Packet</button>
+            <button class="btn btn-sm" id="btnPullBackendIn">↻ Read Current</button>
+          </div>
+
+          <div class="sec-title"><span>Physics Core Output Packet (JSON)</span><span class="mono">CORE → ANIM</span></div>
+          <div class="code-box" id="backendOutJson" style="max-height:230px;">{}</div>
+        </div>
+
+        <!-- RIGHT TAB 4: FOUNDATION HARDPOINTS & GLB/STL EXPORT -->
+        <div class="pane-section" id="tabExport">
+          <div class="sec-title"><span>Binary .GLB &amp; 3D Print .STL</span><span class="mono">mm ↔ m</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
+            <button class="btn btn-sm btn-cyan" id="btnExportGlb">↓ Block .GLB (m)</button>
+            <button class="btn btn-sm" id="btnExportStl">↓ Block .STL (mm)</button>
+            <button class="btn btn-sm btn-green" id="btnExportFoundationJson">↓ Foundation .JSON</button>
+            <button class="btn btn-sm btn-orange" id="btnRunGate">▶ Verify Block Gate</button>
+          </div>
+          <div id="gateReportHost" style="margin-bottom:8px;"></div>
+
+          <div class="sec-title"><span>Foundation Hardpoints &amp; Datums</span><span class="mono">OPT-A / TWIN</span></div>
+          <div class="code-box" id="hardpointsBox" style="max-height:290px;">--</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MOBILE DOCK -->
+    <div class="mobile-dock">
+      <button class="dock-btn" data-mob="left">⚙ Block Config</button>
+      <button class="dock-btn active" data-mob="view">◈ 3D Block</button>
+      <button class="dock-btn" data-mob="right">⚡ Physics / I/O</button>
+    </div>
+
+    <footer class="statusbar mono">
+      <span id="statusMsg">HM Engine Block Foundation Pro Booting...</span>
+      <span>Opt-A mm | +X Front | -X Bell | +Y Deck | -Z Intake | +Z Exhaust</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+  <input type="file" id="hiddenCfgInput" accept=".json" style="display:none;" />
+
+  
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
