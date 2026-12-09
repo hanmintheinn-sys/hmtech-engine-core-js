@@ -16,22 +16,30 @@ export function syncBuilderInspector() {
   const sel = appState.selectedPart;
   el("partDetail").style.display = sel ? "block" : "none";
   if (!sel) { el("partName").textContent = "—"; return; }
-  const box = new THREE.Box3().setFromObject(sel.mesh);
-  const size = box.getSize(new THREE.Vector3());
+  syncBuilderSize();
   el("partName").textContent = sel.name;
   el("partKind").textContent = sel.kind;
   el("partKind").className = "badge " + (sel.kind === "SOCKET" ? "orange" : sel.kind === "JOINT" ? "" : "green");
   el("partLayer").textContent = sel.mesh.userData.layer || sel.layer;
   el("partPos").textContent =
     `(${sel.mesh.position.x.toFixed(1)}, ${sel.mesh.position.y.toFixed(1)}, ${sel.mesh.position.z.toFixed(1)}) mm`;
-  el("partSize").textContent =
-    `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} mm`;
   const s = sel.mesh.scale;
   el("partScaleX").value = s.x.toFixed(2);
   el("partScaleY").value = s.y.toFixed(2);
   el("partScaleZ").value = s.z.toFixed(2);
   el("partScaleUni").value = (s.x === s.y && s.y === s.z) ? s.x.toFixed(2) : "";
   el("partScaleNow").textContent = fmtScale(s);
+}
+
+// Size (BBox) only — refreshed after a live scale change without touching
+// the scale inputs (rewriting them mid-typing fights the user).
+export function syncBuilderSize() {
+  const sel = appState.selectedPart;
+  if (!sel) return;
+  const box = new THREE.Box3().setFromObject(sel.mesh);
+  const size = box.getSize(new THREE.Vector3());
+  el("partSize").textContent =
+    `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} mm`;
 }
 
 // Select a part root (or null to deselect). Uses pick.js state + helper,
@@ -59,6 +67,7 @@ export function initInspectorControls({ onRemove, onClear }) {
       const cur = readScales();
       const s = applyPartScale(sel.mesh, cur.x, cur.y, cur.z);
       el("partScaleNow").textContent = fmtScale(s);
+      syncBuilderSize();
     });
   });
   el("partScaleUni").addEventListener("input", (e) => {
@@ -71,6 +80,7 @@ export function initInspectorControls({ onRemove, onClear }) {
     el("partScaleY").value = s.y.toFixed(2);
     el("partScaleZ").value = s.z.toFixed(2);
     el("partScaleNow").textContent = fmtScale(s);
+    syncBuilderSize();
   });
   el("partScaleReset").addEventListener("click", () => {
     const sel = appState.selectedPart;
