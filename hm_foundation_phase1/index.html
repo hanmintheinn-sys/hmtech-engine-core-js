@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HM FOUNDATION PHASE 1 — Modular ES Engine Block Physics &amp; Socket Platform</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="tb-group">
+        <div class="brand">
+          <div class="brand-badge mono">ESM</div>
+          <div>
+            <div class="brand-name">HM FOUNDATION PHASE 1</div>
+            <div class="brand-sub">Pure SI Physics • Sockets • Teeth Solver • Module Lanes</div>
+          </div>
+        </div>
+        <button class="btn active" id="modeSelect" title="Select / Drag-Drop Parts & Inspect Sockets (1)">👆 Drag/Select</button>
+        <button class="btn" id="modePlace" title="Click Block to Place Cam / Balancer / Oil Cooler / Bolt Socket (2)">🎯 Place Socket</button>
+        <button class="btn" id="modeConnect" title="Connection Tool Chain: Click Socket A -> Socket B (3)">🔗 Link Chain</button>
+        <button class="btn" id="modeBolt" title="Click Part or Drilled Hole to Bolt / Unbolt (4)">🔧 Bolt/Unbolt</button>
+        <span style="width:1px;height:20px;background:var(--border);margin:0 2px;"></span>
+        <button class="btn btn-sm" id="btnUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="btn btn-sm" id="btnRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
+        <button class="btn btn-sm" id="btnCopy" title="Copy Selected Socket/Part (Ctrl+C)">⧉ Copy</button>
+        <button class="btn btn-sm" id="btnPaste" title="Paste (Ctrl+V)">📋 Paste</button>
+        <button class="btn btn-sm btn-danger" id="btnClear" title="Clear Custom Sockets, Links & Free Parts">🗑 Clear</button>
+      </div>
+
+      <div class="tb-group">
+        <select id="viewModeSel" style="width:104px;">
+          <option value="solid">Solid</option>
+          <option value="xray" selected>X-Ray Pipes</option>
+          <option value="glass">Glass Shell</option>
+        </select>
+        <select id="overlayModeSel" style="width:104px;">
+          <option value="pbr" selected>PBR Metal</option>
+          <option value="stress">FEA Stress</option>
+          <option value="thermal">Thermal</option>
+        </select>
+        <button class="btn btn-sm active" id="btnIblToggle">☀</button>
+        <button class="btn btn-sm" id="btnEdgesToggle">◫</button>
+        <button class="btn btn-sm" id="btnCutawayToggle">✂ Cut</button>
+        <button class="btn btn-sm btn-green active" id="btnSimToggle">⏸ Sim</button>
+        <button class="btn btn-sm btn-orange" id="btnRepairReset">↺ Reset</button>
+        <button class="btn btn-sm btn-cyan" id="btnExportGlbTop">↓ GLB</button>
+      </div>
+    </header>
+
+    <!-- LEFT PANEL -->
+    <aside class="panel-left" id="panelLeft">
+      <div class="pane-tabs">
+        <button class="pane-tab active" data-left-tab="block">Block</button>
+        <button class="pane-tab" data-left-tab="sockets">Sockets</button>
+        <button class="pane-tab" data-left-tab="drive">Drive Chain</button>
+        <button class="pane-tab" data-left-tab="config">Config</button>
+      </div>
+      <div class="pane-body">
+        <!-- TAB 1: BLOCK FOUNDATION, TIMING PLATE & LINER/SLEEVE -->
+        <div class="pane-section active" id="tabBlock">
+          <div class="sec-title"><span>Add / Remove Physical Parts</span><span class="mono" id="dispBadge">0.48 L</span></div>
+          <div class="add-grid">
+            <button class="btn btn-sm btn-cyan" id="btnAddLiner">+ Liner/Sleeve</button>
+            <button class="btn btn-sm" id="btnAddCap">+ Main Cap</button>
+            <button class="btn btn-sm" id="btnAddMount">+ Engine Mount</button>
+            <button class="btn btn-sm btn-green" id="btnBoltAll">🔧 Bolt All</button>
+            <button class="btn btn-sm btn-danger btn-full" id="btnUnboltAll" style="grid-column:1/-1;">⚡ Unbolt All (Drop Under Gravity!)</button>
+          </div>
+
+          <div class="sec-title"><span>Block Architecture &amp; Timing Gear Plate</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Layout</span>
+            <select id="cfg_layout">
+              <option value="inline" selected>Inline (1–8 Cyl)</option>
+              <option value="v_angle">V-Engine (2–12 Even)</option>
+              <option value="boxer">Boxer / Flat 180°</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Timing Gear Plate</span>
+            <select id="cfg_timingPlatePos">
+              <option value="front" selected>Front (+X)</option>
+              <option value="rear">Rear (-X Flywheel Side)</option>
+              <option value="both">Both (+X &amp; -X)</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Cyls</span><input type="number" id="cfg_cylCount" min="1" max="12" step="1" value="1" /></div>
+            <div><span class="mini-lbl">Bore mm</span><input type="number" id="cfg_boreMm" min="35" max="160" step="0.5" value="84" /></div>
+            <div><span class="mini-lbl">Stroke</span><input type="number" id="cfg_strokeMm" min="30" max="180" step="0.5" value="86" /></div>
+          </div>
+          <div class="form-row-3" id="rowVBank" style="display:none;">
+            <div><span class="mini-lbl">V-Angle</span><input type="number" id="cfg_bankAngleDeg" min="15" max="180" step="1" value="90" /></div>
+            <div><span class="mini-lbl">Stagger</span><input type="number" id="cfg_bankOffsetMm" min="0" max="40" step="0.5" value="20" /></div>
+            <div><span class="mini-lbl">Pitch X</span><input type="number" id="cfg_boreSpacingMm" min="45" max="200" step="0.5" value="96" /></div>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Deck Y</span><input type="number" id="cfg_deckHeightMm" min="110" max="400" step="1" value="215" /></div>
+            <div><span class="mini-lbl">Skirt -Y</span><input type="number" id="cfg_skirtDepthMm" min="30" max="135" step="1" value="62" /></div>
+            <div><span class="mini-lbl">Main Ø</span><input type="number" id="cfg_mainBoreMm" min="28" max="115" step="0.5" value="56" /></div>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Wall t</span><input type="number" id="cfg_wallThickMm" min="4" max="28" step="0.5" value="10" /></div>
+            <div><span class="mini-lbl">Web t</span><input type="number" id="cfg_webThickMm" min="6" max="32" step="0.5" value="18" /></div>
+            <div><span class="mini-lbl">Jacket</span><input type="number" id="cfg_jacketGapMm" min="4" max="24" step="0.5" value="10" /></div>
+          </div>
+
+          <div class="form-row">
+            <span class="field-lbl">Block Alloy</span>
+            <select id="cfg_material">
+              <option value="cast_iron_gg25" selected>Cast Iron GG25 (7200 kg/m³)</option>
+              <option value="cgi_450">CGI-450 Iron (7100)</option>
+              <option value="alu_a356_t6">Cast Alu A356-T6 (2680)</option>
+              <option value="billet_6061_t6">CNC Billet 6061-T6 (2700)</option>
+              <option value="magnesium_aj62">Magnesium AJ62 (1800)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Deck / Main Bolts</span>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+              <select id="cfg_deckStyle">
+                <option value="closed_deck" selected>Closed</option>
+                <option value="semi_closed">Semi</option>
+                <option value="open_deck">Open</option>
+              </select>
+              <select id="cfg_mainBoltStyle">
+                <option value="2bolt">2-Bolt</option>
+                <option value="4bolt" selected>4-Bolt</option>
+                <option value="6bolt_cross">6-Bolt</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sec-title"><span>Liner / Sleeve &amp; Seals</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Liner Type</span>
+            <select id="cfg_linerType">
+              <option value="wet_liner" selected>Wet Liner (Direct Coolant)</option>
+              <option value="dry_sleeve">Dry Sleeve (Parent Bore)</option>
+            </select>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Wall t</span><input type="number" id="cfg_linerThickMm" min="1.5" max="14" step="0.5" value="5.0" /></div>
+            <div><span class="mini-lbl">Flange</span><input type="number" id="cfg_linerFlangeMm" min="2" max="12" step="0.5" value="6.0" /></div>
+            <div><span class="mini-lbl">O-Rings</span><input type="number" id="cfg_linerSealCount" min="1" max="3" step="1" value="2" /></div>
+          </div>
+          <div class="layer-grid">
+            <label class="layer-chk"><input type="checkbox" id="cfg_linerSeals" checked /> Viton Seals</label>
+            <label class="layer-chk"><input type="checkbox" id="cfg_linerFireRing" checked /> Fire Ring</label>
+            <label class="layer-chk"><input type="checkbox" id="cfg_sideRibs" checked /> Side Ribs</label>
+            <label class="layer-chk"><input type="checkbox" id="vis_sockets" checked /> Show Sockets</label>
+          </div>
+        </div>
+
+        <!-- TAB 2: CUSTOM SOCKET PLACEMENT (CAM / BALANCER / OIL COOLER / BOLT HOLE) -->
+        <div class="pane-section" id="tabSockets">
+          <div class="sec-title"><span>Place Socket / Bore on Block</span><span class="badge badge-orange">SOLVER GUARD</span></div>
+          <div style="font-size:10px;color:var(--text-sec);margin-bottom:6px;">
+            Choose socket type below, switch topbar to <strong>🎯 Place Socket</strong>, and click/tap directly on the 3D block (or add by exact coordinates):
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Placement Tool</span>
+            <select id="place_kind">
+              <option value="cam_bore" selected>In-Block Camshaft Bore Socket</option>
+              <option value="balancer_bore">Balancer Shaft Bore Socket</option>
+              <option value="oil_cooler_pad">Oil Cooler Pad &amp; Port Socket</option>
+              <option value="bolt_hole">Threaded Bolt Hole (Drill)</option>
+            </select>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Ø / Thread mm</span><input type="number" id="place_diamMm" min="6" max="75" step="1" value="44" /></div>
+            <div><span class="mini-lbl">Depth mm</span><input type="number" id="place_depthMm" min="8" max="65" step="2" value="24" /></div>
+            <div><span class="mini-lbl">Y / Z Quick</span><button class="btn btn-sm btn-cyan btn-full" id="btnQuickPlaceCoord">+ Coords</button></div>
+          </div>
+          <div class="form-row-3" id="quickCoordRow">
+            <div><span class="mini-lbl">X (mm)</span><input type="number" id="place_xMm" step="1" value="0" /></div>
+            <div><span class="mini-lbl">Y (mm)</span><input type="number" id="place_yMm" step="1" value="92" /></div>
+            <div><span class="mini-lbl">Z (mm)</span><input type="number" id="place_zMm" step="1" value="-68" /></div>
+          </div>
+
+          <div class="sec-title"><span>All Active Sockets (<span id="sockCountBadge">0</span>)</span><span class="mono">CLICK TO INSPECT</span></div>
+          <div id="socketsListHost"></div>
+
+          <div class="sec-title"><span>Solver Audit Log</span></div>
+          <div id="solverLogHost" style="max-height:130px;overflow-y:auto;"></div>
+        </div>
+
+        <!-- TAB 3: CONNECTION TOOL CHAIN & GEAR/CHAIN/BELT TEETH SOLVER -->
+        <div class="pane-section" id="tabDrive">
+          <div class="sec-title"><span>Rotational Drive &amp; Teeth Solver</span><span class="badge badge-orange">PHYSICS</span></div>
+          <div style="font-size:10px;color:var(--text-sec);margin-bottom:6px;">
+            Connect any two rotational sockets (e.g. Crank Timing → In-Block Cam or Balancer) via <strong>🔗 Link Chain</strong> click-click or dropdown below:
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">From (Driver)</span>
+            <select id="drv_from"></select>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">To (Driven)</span>
+            <select id="drv_to"></select>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Drive Type</span>
+            <select id="drv_type">
+              <option value="gear" selected>Gear Mesh (Spur / Helical)</option>
+              <option value="chain">Roller Chain Drive</option>
+              <option value="belt">Timing Belt (HTD)</option>
+            </select>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Z1 Teeth</span><input type="number" id="drv_z1" min="10" max="120" step="1" value="24" /></div>
+            <div><span class="mini-lbl">Z2 Teeth</span><input type="number" id="drv_z2" min="10" max="140" step="1" value="48" /></div>
+            <div><span class="mini-lbl">Ratio</span><input type="number" id="drv_ratio" min="0.25" max="6" step="0.25" value="2.0" /></div>
+          </div>
+          <div class="form-row-3">
+            <div><span class="mini-lbl">Mod/Pitch mm</span><input type="number" id="drv_pitchMm" min="1.0" max="16.0" step="0.25" value="2.5" /></div>
+            <div>
+              <span class="mini-lbl">Driver Spin</span>
+              <select id="drv_dirA"><option value="1">CCW (+)</option><option value="-1" selected>CW (-)</option></select>
+            </div>
+            <div>
+              <span class="mini-lbl">Driven Dir</span>
+              <select id="drv_dirMode">
+                <option value="auto" selected>Auto</option>
+                <option value="same">Same Dir</option>
+                <option value="reverse">Reverse</option>
+              </select>
+            </div>
+          </div>
+          <label class="layer-chk" style="margin-bottom:7px;"><input type="checkbox" id="drv_autoIdler" checked /> Auto-Solve Idler Gear to Bridge Center Distance / Direction</label>
+          <button class="btn btn-sm btn-orange btn-full" id="btnSolveCreateLink" style="margin-bottom:8px;">⚡ Solve Teeth &amp; Connect Sockets</button>
+          <div id="drvSolverResult"></div>
+
+          <div class="sec-title"><span>Active Connection Chain (<span id="linkCountBadge">0</span>)</span></div>
+          <div id="linksListHost"></div>
+        </div>
+
+        <!-- TAB 4: EXTERNAL REAL ENGINE CONFIG LANE (NO HARDCODED PRESETS) -->
+        <div class="pane-section" id="tabConfig">
+          <div class="sec-title"><span>External Real Engine Config Lane</span><span class="mono">JSON</span></div>
+          <div style="font-size:10px;color:var(--text-sec);margin-bottom:6px;">
+            Clean plug-in lane for external engine configs (no hardcoded engine presets). Load JSON file, paste below, or call <code>window.HMFoundation.loadConfig(json)</code>.
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px;">
+            <button class="btn btn-sm btn-cyan" id="btnImportCfg">↑ Load .JSON</button>
+            <button class="btn btn-sm btn-green" id="btnExportCfg">↓ Save .JSON</button>
+          </div>
+          <textarea id="cfgJsonBox" rows="11" spellcheck="false" style="user-select:text;font-size:10px;"></textarea>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px;">
+            <button class="btn btn-sm btn-orange" id="btnApplyCfg">▶ Apply Config</button>
+            <button class="btn btn-sm" id="btnSyncCfg">↻ Sync</button>
+          </div>
+          <div class="sec-title"><span>Export Foundation Artifacts</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+            <button class="btn btn-sm btn-cyan" id="btnExportGlb">↓ Block .GLB (m)</button>
+            <button class="btn btn-sm btn-green" id="btnExportManifest">↓ Sockets .JSON</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER 3D VIEWPORT -->
+    <main class="viewport-area">
+      <div id="viewportHost"></div>
+
+      <div class="vp-hud-tl">
+        <button class="btn btn-sm" data-view="iso">ISO</button>
+        <button class="btn btn-sm" data-view="front">+X Front</button>
+        <button class="btn btn-sm" data-view="rear">-X Rear</button>
+        <button class="btn btn-sm" data-view="intake">-Z Intake</button>
+        <button class="btn btn-sm" data-view="exhaust">+Z Exhaust</button>
+        <button class="btn btn-sm" data-view="top">+Y Deck</button>
+        <button class="btn btn-sm" data-view="bottom">-Y Floor</button>
+      </div>
+
+      <div id="modeBanner" class="mono">MODE: DRAG / SELECT — Click any socket to see compatible parts, or drag parts directly</div>
+
+      <div class="vp-hud-tr mono">
+        MASS: <strong style="color:var(--green)" id="hudMass">0.0 kg</strong> |
+        SF: <strong style="color:var(--cyan)" id="hudSF">--</strong> |
+        STATE: <strong id="hudState">NOMINAL</strong>
+      </div>
+
+      <div class="vp-hud-bl mono" id="hudTelemetry">Booting Pure SI Physics Core...</div>
+      <div id="cutawayHud"></div>
+
+      <div id="crashBanner">
+        <div style="font-size:15px;font-weight:900;color:#f87171;">💥 STRUCTURAL FAILURE / CRASH</div>
+        <div id="crashReasonText" class="mono" style="font-size:10px;color:#fecaca;margin:8px 0 12px;"></div>
+        <button class="btn btn-orange" id="btnCrashRepair">↺ Repair &amp; Re-Torque</button>
+      </div>
+
+      <div class="vp-hud-br">
+        <span class="badge badge-green" id="vpStateBadge">NOMINAL • 0% DMG</span>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: SOCKET CONTEXT / COMPATIBLE PARTS, WORLD PHYSICS, STRESS, BACKEND I/O -->
+    <aside class="panel-right" id="panelRight">
+      <div class="pane-tabs">
+        <button class="pane-tab active" data-right-tab="context">Socket/Part</button>
+        <button class="pane-tab" data-right-tab="world">World</button>
+        <button class="pane-tab" data-right-tab="stress">Physics</button>
+        <button class="pane-tab" data-right-tab="io">Core I/O</button>
+      </div>
+      <div class="pane-body">
+        <!-- RIGHT TAB 1: SOCKET CONTEXT INSPECTOR & COMPATIBLE MODULE LANES -->
+        <div class="pane-section active" id="tabContext">
+          <div id="ctxEmpty" style="color:var(--text-sec);padding:14px 4px;text-align:center;">
+            Click any <strong>Socket sphere</strong> (on Block or Sockets tab) to see all compatible parts &amp; Phase 2+ Module Lanes, or click any <strong>Part</strong> to inspect rigid-body physics.
+          </div>
+
+          <div id="ctxSocketBox" style="display:none;">
+            <div class="sec-title"><span id="ctxSockTitle">Socket</span><span class="badge badge-cyan" id="ctxSockIface">--</span></div>
+            <div class="form-row-3">
+              <div><span class="mini-lbl">X (mm)</span><input type="number" step="1" id="sock_x" /></div>
+              <div><span class="mini-lbl">Y (mm)</span><input type="number" step="1" id="sock_y" /></div>
+              <div><span class="mini-lbl">Z (mm)</span><input type="number" step="1" id="sock_z" /></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
+              <button class="btn btn-sm btn-orange" id="btnSockStartLink">🔗 Link From Here</button>
+              <button class="btn btn-sm btn-danger" id="btnSockDelete">✕ Remove Socket</button>
+            </div>
+            <div class="sec-title"><span>Compatible Parts for This Position</span><span class="mono">MODULE LANES</span></div>
+            <div id="ctxCompatList"></div>
+          </div>
+
+          <div id="ctxPartBox" style="display:none;">
+            <div class="sec-title"><span id="ctxPartTitle">Part</span><span class="badge badge-green" id="ctxPartBadge">--</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
+              <button class="btn btn-sm btn-green" id="btnPartBolt">🔧 Seat &amp; Bolt</button>
+              <button class="btn btn-sm btn-orange" id="btnPartUnbolt">⚡ Unbolt / Drop</button>
+              <button class="btn btn-sm btn-danger btn-full" id="btnPartRemove" style="grid-column:1/-1;">✕ Remove Body</button>
+            </div>
+            <div class="code-box" id="ctxPartInfo">--</div>
+          </div>
+
+          <div class="sec-title" style="margin-top:12px;"><span>Active World Rigid Bodies (<span id="bodyCountBadge">0</span>)</span></div>
+          <div id="bodiesListHost"></div>
+        </div>
+
+        <!-- RIGHT TAB 2: VIRTUAL ENVIRONMENT (GRAVITY, ATMOSPHERE, MOUNTS, BALANCE) -->
+        <div class="pane-section" id="tabWorld">
+          <div class="sec-title"><span>Virtual Environment (Pure SI)</span><span class="badge badge-cyan">ATMOS + g</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Gravity (<span class="mono" id="lbl_g">9.81 m/s²</span>)</span>
+            <input type="range" id="env_gravity" min="0" max="25" step="0.01" value="9.81" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px;">
+            <button class="btn btn-sm" id="btnEarthG">🌍 Earth 9.81</button>
+            <button class="btn btn-sm" id="btnZeroG">🛰 Zero-G 0.0</button>
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Atm Press (<span class="mono" id="lbl_patm">101.3 kPa</span>)</span>
+            <input type="range" id="env_patm" min="50" max="120" step="0.5" value="101.3" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Ambient (<span class="mono" id="lbl_tamb">28 °C</span>)</span>
+            <input type="range" id="env_tamb" min="-20" max="55" step="1" value="28" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Floor Mounts</span>
+            <select id="env_mountType">
+              <option value="rubber" selected>Rubber (k=420 kN/m)</option>
+              <option value="poly">Poly Sport (k=1200 kN/m)</option>
+              <option value="solid">Solid Billet (k=4500 kN/m)</option>
+            </select>
+          </div>
+
+          <div class="sec-title"><span>Weight, Inertia &amp; Mount Balance</span></div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="k-lbl">Total Weight</div><div class="k-val mono" style="color:var(--green)" id="kpi_weight">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Air Density ρ</div><div class="k-val mono" style="color:var(--cyan)" id="kpi_rho">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Left Mount (-Z)</div><div class="k-val mono" style="color:var(--orange)" id="kpi_fL">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Right Mount (+Z)</div><div class="k-val mono" style="color:var(--orange)" id="kpi_fR">--</div></div>
+          </div>
+          <div class="code-box" id="worldInertiaBox">--</div>
+        </div>
+
+        <!-- RIGHT TAB 3: LIVE OPERATING LOADS, STRESS, VIBRATION & PIPE DYNAMICS -->
+        <div class="pane-section" id="tabStress">
+          <div class="sec-title"><span>Operating Physics Inputs</span><span class="badge badge-orange">SI SOLVER</span></div>
+          <div class="form-row">
+            <span class="field-lbl">Crank Speed (<span class="mono" id="lbl_rpm">2200 RPM</span>)</span>
+            <input type="range" id="sim_rpm" min="0" max="8000" step="50" value="2200" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Peak Press (<span class="mono" id="lbl_pmax">95 bar</span>)</span>
+            <input type="range" id="sim_pmax" min="0" max="260" step="5" value="95" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Coolant Press (<span class="mono" id="lbl_pwat">1.2 bar</span>)</span>
+            <input type="range" id="sim_pwat" min="0" max="3.0" step="0.1" value="1.2" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Coolant Temp (<span class="mono" id="lbl_twat">86 °C</span>)</span>
+            <input type="range" id="sim_twat" min="20" max="130" step="1" value="86" />
+          </div>
+          <div class="form-row">
+            <span class="field-lbl">Oil Temp (<span class="mono" id="lbl_toil">94 °C</span>)</span>
+            <input type="range" id="sim_toil" min="20" max="145" step="1" value="94" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
+            <button class="btn btn-sm btn-danger" id="btnOverboost">🔥 Overboost Test</button>
+            <button class="btn btn-sm btn-green" id="btnRepairInline">↺ Repair Metal</button>
+          </div>
+
+          <div class="sec-title"><span>Stress, Vibration &amp; Pipe Telemetry</span></div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="k-lbl">Hoop / Web Stress</div><div class="k-val mono" id="kpi_stress">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Safety Factor / Dmg</div><div class="k-val mono" id="kpi_sf">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Oil Front→Rear</div><div class="k-val mono" style="color:var(--orange)" id="kpi_oil">--</div></div>
+            <div class="kpi-card"><div class="k-lbl">Coolant / Leak</div><div class="k-val mono" style="color:var(--cyan)" id="kpi_wat">--</div></div>
+          </div>
+          <div class="code-box" id="physicsDetailBox">--</div>
+        </div>
+
+        <!-- RIGHT TAB 4: BACKEND PHYSICS CORE PURE-SI JSON I/O -->
+        <div class="pane-section" id="tabIo">
+          <div class="sec-title"><span>Backend Physics Core Input (SI JSON)</span><span class="mono">IN → CORE</span></div>
+          <textarea id="ioInJson" rows="7" spellcheck="false" style="user-select:text;font-size:10px;"></textarea>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0 8px;">
+            <button class="btn btn-sm btn-orange" id="btnIoPush">⚡ Push SI Input</button>
+            <button class="btn btn-sm" id="btnIoSync">↻ Sync</button>
+          </div>
+          <div class="sec-title"><span>Backend Physics Output (Pure SI)</span><span class="mono">CORE → ANIM</span></div>
+          <div class="code-box" id="ioOutJson" style="max-height:245px;">{}</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MOBILE DOCK -->
+    <div class="mobile-dock">
+      <button class="dock-btn" data-mob="left">⚙ Block / Drive</button>
+      <button class="dock-btn active" data-mob="view">◈ 3D Sandbox</button>
+      <button class="dock-btn" data-mob="right">⚡ Socket / Physics</button>
+    </div>
+
+    <footer class="statusbar mono">
+      <span id="statusMsg">HM Foundation Phase 1 ESM Booting...</span>
+      <span>1:Select • 2:Place Socket • 3:Link Chain • 4:Bolt | Ctrl+Z/Y/C/V</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+  <input type="file" id="hiddenCfgInput" accept=".json" style="display:none;" />
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
