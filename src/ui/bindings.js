@@ -14,6 +14,9 @@ import { showToast } from "./toast.js";
 import { focusBlock, applyWireframe, applyEdges } from "../three/view-tools.js";
 import { triggerDownload, exportBlockGlb, exportBlockStl, exportFoundationManifest } from "../three/export.js";
 import { parseRealEngineConfigJson } from "../config/parse.js";
+import { REAL_ENGINE_PRESETS } from "../config/presets.js";
+import { COORDINATE_STANDARD } from "../config/coordinate.js";
+import { METAL_MATERIALS } from "../materials/index.js";
 
 export function initUI(deps) {
 // Bind all cfg_* inputs to live rebuild

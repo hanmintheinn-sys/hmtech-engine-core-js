@@ -15,7 +15,7 @@ export function updateAllStaticReadouts() {
   // Bounding box & triangle stats
   let tris = 0;
   const box = new THREE.Box3();
-  blockRoot.traverse(c => {
+  appState.blockRoot.traverse(c => {
     if (c.isMesh && !c.userData.__edge && c.geometry?.attributes?.position) {
       tris += c.geometry.index ? (c.geometry.index.count / 3) : (c.geometry.attributes.position.count / 3);
       box.expandByObject(c);

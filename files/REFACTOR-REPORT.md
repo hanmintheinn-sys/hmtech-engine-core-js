@@ -91,6 +91,39 @@ to `src/ui/readouts.js`; animation driver moved to `src/animation/flow.js`).
      `TypeError` reading `cfg.material` before the mass-report guard.
      Fixed: early `if (!cfg || !mr) return this.output;`.
 
+## Boot fix (2026-12-09, after Pages deploy — manager first-hand)
+
+Pages went live, Home rendered (8 tiles), HTTP 200 — but the workbench
+FAILED to boot in the browser check: viewport blank/dark, status stuck on
+"Booting...", MASS 0.0 kg / TRIS 0, all physics readouts "--", tabs dead.
+Console count could not be read in that browser (no DevTools access).
+
+Root cause (found by the manager with a jsdom + real three r160 boot
+harness, `/tmp/hmboot/harness.mjs` — NOT by guessing): the refactor left
+bare module-scope globals from the basis in split modules. `node --check`
+and the subagent's import audit did not catch them (syntax is valid; the
+names simply do not exist at runtime, so the module graph throws on load).
+
+1. `src/ui/bindings.js` used `REAL_ENGINE_PRESETS` (lines 65, 70) with no
+   import → `ReferenceError` in `initUI()`, before `rebuild()` ever ran.
+   That alone explains the whole observed failure (dead tabs, no geometry,
+   no physics). Also used `COORDINATE_STANDARD` (line 180) and
+   `METAL_MATERIALS` (line 181) in the `window.HMBlockPhysicsCore` bridge
+   with no import — would have thrown next. Fixed: all three imported.
+2. `src/ui/readouts.js` used bare `blockRoot` (line 18) →
+   `ReferenceError` in `updateAllStaticReadouts()` from `rebuild()`.
+   Fixed: `appState.blockRoot`.
+3. `src/three/export.js` used `showToast` with no import — throws only on
+   export click, fixed in the same pass: `showToast` imported.
+
+After the fix the harness reports **BOOT OK**: hudMass 90.5 kg, hudTris
+45,600, bbox 534×343×282 mm, status "HM Engine Block Foundation Pro
+Ready — 1KD-FTV X-Ray Flow Active", out_oilP 3.08 / 3.05 bar (defaults
+2200 rpm / 65% / 115 bar), 6 preset buttons, `window.HMBlockPhysicsCore`
+bridge present. A full bare-global sweep after the fix finds no further
+unresolved uses (remaining hits are locals declared in their own files).
+Fix commit pushed to `main` (see report below); browser re-check pending.
+
 ## NOT checked here (manager verification)
 
 - **Browser boot check NOT done in this subagent** (no live browser):

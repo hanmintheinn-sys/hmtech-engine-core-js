@@ -19,6 +19,7 @@ import { STLExporter } from "three/addons/exporters/STLExporter.js";
 import { appState } from "../state.js";
 import { COORDINATE_STANDARD } from "../config/coordinate.js";
 import { disposeObject } from "./view-tools.js";
+import { showToast } from "../ui/toast.js";
 
 export function triggerDownload(blob, filename) {
   const u = URL.createObjectURL(blob);
