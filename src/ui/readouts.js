@@ -157,8 +157,8 @@ export function syncMountUI() {
 export function updateLiveTelemetryUI(output, input) {
   const fs = output.fluid_state, ts = output.thermal_state, ss = output.structural_state;
   el("out_oilP").textContent = `${fs.oil_pressure_front_bar} / ${fs.oil_pressure_rear_bar} bar`;
-  el("out_oilQ").textContent = `${fs.oil_flow_Lmin} L/m • ${fs.oil_viscosity_mPas}cP`;
-  el("out_watQ").textContent = `${fs.coolant_flow_Lmin} L/m • +${(fs.coolant_outlet_C - fs.coolant_inlet_C).toFixed(1)}°C`;
+  el("out_oilQ").textContent = `${fs.oil_flow_Lmin} L/min • ${fs.oil_viscosity_mPas}cP`;
+  el("out_watQ").textContent = `${fs.coolant_flow_Lmin} L/min • +${(fs.coolant_outlet_C - fs.coolant_inlet_C).toFixed(1)}°C`;
   el("out_temp").textContent = `${ts.liner_temp_C}° / ${ts.deck_temp_C}°C`;
   el("out_exp").textContent = `+${ts.bore_expansion_um} µm`;
   el("out_sf").textContent = `${ss.peak_firing_force_kN} kN • SF ${ss.safety_factor}`;

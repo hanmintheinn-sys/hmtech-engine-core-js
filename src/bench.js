@@ -92,8 +92,8 @@ function renderPhysics() {
   if (!out.fluid_state) return;
   const fs = out.fluid_state, ts = out.thermal_state, ss = out.structural_state;
   el("benchOilP").textContent = `${fs.oil_pressure_front_bar} / ${fs.oil_pressure_rear_bar} bar`;
-  el("benchOilQ").textContent = `${fs.oil_flow_Lmin} L/m • ${fs.oil_viscosity_mPas} cP`;
-  el("benchWatQ").textContent = `${fs.coolant_flow_Lmin} L/m • +${(fs.coolant_outlet_C - fs.coolant_inlet_C).toFixed(1)} °C`;
+  el("benchOilQ").textContent = `${fs.oil_flow_Lmin} L/min • ${fs.oil_viscosity_mPas} cP`;
+  el("benchWatQ").textContent = `${fs.coolant_flow_Lmin} L/min • +${(fs.coolant_outlet_C - fs.coolant_inlet_C).toFixed(1)} °C`;
   el("benchTemp").textContent = `${ts.liner_temp_C}° / ${ts.deck_temp_C} °C`;
   el("benchExp").textContent = `+${ts.bore_expansion_um} µm`;
   el("benchSf").textContent = `${ss.peak_firing_force_kN} kN • SF ${ss.safety_factor}`;

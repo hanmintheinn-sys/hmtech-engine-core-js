@@ -132,10 +132,14 @@ el("worldPresetSel").addEventListener("change", e => {
 });
 
 // Mount tilt test: the angle is a test input — typing rotates the block
-// about the mount axis in 3D. Reset returns it to 0°.
+// about the mount axis in 3D. Out-of-range input is clamped to ±10° and
+// the field shows the clamped value, so what is shown is what is applied.
 el("mountTiltAngle").addEventListener("input", e => {
   const v = Number(e.target.value);
-  if (Number.isFinite(v)) applyMountTilt(Math.min(10, Math.max(-10, v)));
+  if (!Number.isFinite(v)) return;
+  const clamped = Math.min(10, Math.max(-10, v));
+  e.target.value = String(clamped);
+  applyMountTilt(clamped);
 });
 el("mountTiltReset").addEventListener("click", () => {
   el("mountTiltAngle").value = "0";

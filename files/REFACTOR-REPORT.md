@@ -519,6 +519,16 @@ click မှ info ပြတာမျိုးလုပ်" (info only on click).
   mount axis in 3D. The angle is the user's test input, never a claim.
 - **Click-only info:** the Part tab shows nothing before a click
   (hint text removed); info appears on click, hides again on deselect.
+- **Browser re-check, cbf30253 (2026-12-09 16:10–16:16): PASS.**
+  Workbench opens on the 1-cyl (78×62, 21.7 kg, 17,432 tris,
+  bbox 184×230×238, 0.30 L); Mounts & Tilt 2/6, axis Z @ x 7.0 y 23.4,
+  CG off 25.8 mm, moment 3.28 N·m, heavy -X Bell; Part tab blank
+  before click, populates on click; tilt 5° visible, 20° unambiguous,
+  reset to 0° upright. Bench defaults to HMTECH-1CYL (0.296 L),
+  gravity 9.81 m/s² shown. Two fixes from the check: (1) tilt input
+  now shows the clamped value (20 typed → field showed invalid while
+  10° applied); (2) flow labels "L/m" → "L/min" on bench + workbench
+  telemetry (footer already said L/min).
 
 ### Verification (Node, 2026-12-09 ~15:52)
 - Tilt test: ALL PASS (30/30) — gravity, 1-cyl default, 1-cyl build
