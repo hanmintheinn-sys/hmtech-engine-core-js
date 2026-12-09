@@ -20,6 +20,10 @@
 //   HMTECH-1CYL engine-core values (bore/stroke/CR, rod, valve timing,
 //   Wiebe sets, fuel systems, graded) on request when the engine core lands.
 //   The stub stays a stub until then. NO fake cycle numbers anywhere.
+// - NO-PARAMETERS RULE (Han, 2026-12-09, binding): when this core is
+//   implemented it holds NO parameters either — only global maths. Values
+//   arrive via context (config + params + the physics world), never as
+//   literals inside the core.
 
 export const ENGINE_CORE_STATUS = "STUB — NOT_IMPLEMENTED";
 

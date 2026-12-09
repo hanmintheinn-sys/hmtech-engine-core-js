@@ -16,6 +16,8 @@ import { initCaliper } from "./three/caliper.js";
 import { focusBlock } from "./three/view-tools.js";
 import { buildEngineBlockFoundation } from "./geometry/block-builder.js";
 import { HMBlockPhysicsCore } from "./physics/block-core.js";
+import { BLOCK_PHYSICS_PARAMS, DEFAULT_BLOCK_INPUT } from "./physics/parameters.js";
+import { createWorld, worldToInput } from "./environment/world.js";
 import { drive3DAnimation } from "./animation/flow.js";
 import { updateAllStaticReadouts, syncFormFromConfig, updateLiveTelemetryUI } from "./ui/readouts.js";
 import { initUI } from "./ui/bindings.js";
@@ -33,7 +35,8 @@ function rebuild(cfgInput) {
   appState.physicsCore.setContext({
     config: appState.activeConfig,
     massReport: st.massReport,
-    material: METAL_MATERIALS[appState.activeConfig.material]
+    material: METAL_MATERIALS[appState.activeConfig.material],
+    params: BLOCK_PHYSICS_PARAMS
   });
   updateAllStaticReadouts();
   appState.physicsCore.step(0.016);
@@ -71,8 +74,15 @@ function renderLoop(now) {
 }
 
 // Boot with Toyota 1KD-FTV 3.0L CRDi I4 (Closed Deck, Dual Balancers, Oil Jets, X-Ray Flow View)
+// The physics world (sandbox) is AUNGPAN by default; its ambient fills the
+// core's input packet across the world boundary. The core holds no
+// parameters of its own — BLOCK_PHYSICS_PARAMS is handed in via setContext.
+appState.world = createWorld("AUNGPAN");
 createViewport();
-appState.physicsCore = new HMBlockPhysicsCore();
+appState.physicsCore = new HMBlockPhysicsCore({
+  params: BLOCK_PHYSICS_PARAMS,
+  input: { ...DEFAULT_BLOCK_INPUT, ...worldToInput(appState.world) }
+});
 initCutaway();
 initCaliper();
 initUI({ rebuild, driveAndTelemetry });

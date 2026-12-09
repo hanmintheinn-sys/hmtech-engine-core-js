@@ -15,9 +15,10 @@ python3 -m http.server 8000
 
 | Track | State |
 |---|---|
-| Block core (`src/physics/block-core.js`) | REAL — oil, coolant, thermal, structural, verbatim from basis |
+| Block core (`src/physics/block-core.js`) | REAL — oil, coolant, thermal, structural, verbatim from basis; NO parameters inside (formulas only, global maths) |
+| Block parameters (`src/physics/parameters.js`) | REAL — all tunable numbers, EST, handed to the core via setContext |
 | Config / presets / materials / geometry | REAL — 6 presets, 5 alloys, parametric block builder |
-| Environment (`src/environment/`) | REAL — ambient, Vogel oil viscosity, coolant properties |
+| Environment (`src/environment/`) | REAL — physics world / sandbox (AUNGPAN + STANDARD presets, air density), Vogel oil viscosity, coolant properties |
 | Animation flow/thermal/vibration | REAL — driven by block-core output |
 | Animation crank kinematics | GREENFIELD — shell only, awaits engine core |
 | Universal engine core (`src/physics/engine-core.js`) | STUB — interface only, throws NOT_IMPLEMENTED |
@@ -30,8 +31,8 @@ python3 -m http.server 8000
 - `src/config/` — coordinate standard (Option-A), presets, sanitize, JSON parse, schema, grades
 - `src/materials/` — 5-alloy database
 - `src/geometry/` — block builder (4A–4G), flow streams, helpers
-- `src/physics/` — block core (pure) + engine core (stub)
-- `src/environment/` — ambient + oil/coolant properties
+- `src/physics/` — block core (pure, formulas only — no parameters inside) + engine core (stub) + block-physics parameters
+- `src/environment/` — physics world / sandbox + fluid properties
 - `src/animation/` — basis-driven flow/thermal/vibration + kinematics shell
 - `src/three/` — scene, cutaway, caliper, export, view tools
 - `src/ui/` — toast, readouts, bindings

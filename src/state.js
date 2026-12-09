@@ -3,12 +3,14 @@
 // objects as module-scope lets. This module is that shared state, nothing
 // more: every other module reads/writes appState fields instead of globals.
 // The block physics core is the exception — it stays PURE and never imports
-// this file (it receives {config, massReport, material} via setContext).
+// this file (it receives {config, massReport, material, params} via
+// setContext; ambient arrives in its input packet from the physics world).
 
 import { DEFAULT_CONFIG } from "./config/index.js";
 
 export const appState = {
   activeConfig: structuredClone(DEFAULT_CONFIG),
+  world: null, // the physics world / sandbox (src/environment/world.js)
 uiState: {
   viewMode: "xray",
   castingOpacity: 0.26,

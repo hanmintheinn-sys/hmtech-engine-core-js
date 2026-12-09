@@ -332,6 +332,69 @@ desktop layout untouched.
    separation (balancers at main webs); preset values are the basis's own.
    Open item — values NOT "fixed".
 
+## §9 No-parameters rule + physics world / sandbox (Han, 2026-12-09 14:53–14:55)
+
+Two binding rules from Han, applied after the boot fix (behaviour-identical
+by construction, verified by parity test below):
+
+### Rule 1 — No parameters inside the cores
+"Core တွေထဲမှာ parameters မရှိရဘူးနော် — Global maths ကလွဲရင် ဘာမှမရှိရ."
+`block-core.js` and `engine-core.js` hold ONLY formulas built from global
+maths (Math.*, unit conversions, 0/1 guards, Hagen-Poiseuille 128, Math.PI,
+output rounding). Every tunable number moved to a new file
+`src/physics/parameters.js` (`BLOCK_PHYSICS_PARAMS`, frozen; every value
+EST, basis-verbatim) + `DEFAULT_BLOCK_INPUT` (basis defaults minus
+ambient_C). The core NEVER imports that file: main.js hands the parameters
+in via `setContext({ params })`; without params `step()` returns `{}` (the
+no-context guard, extended). The `METAL_MATERIALS` import + fallback was
+also removed from the core — material arrives via setContext only. The
+engine-core stub already held no parameters (only a status string and
+`crankAngleRad = 0` state); a header note records the rule for when it is
+implemented.
+
+What stays in the core: `clamp` (global maths) and the environment fluid
+imports (`oilViscosityPaS`, densities, cp) — the core CONSUMES fluid
+properties across the environment boundary, never defines them.
+
+### Rule 2 — Environment physics boundary = a physics world / sandbox
+"Environment physics boundary ကို အရပ်လုပ် — Physics world / sandbox
+ပုံလိုမျိုး." New file `src/environment/world.js`: the engine runs INSIDE
+a world. The world owns ambient air/pressure/temperature and hands them
+across ONE explicit boundary (`worldToInput` → input packet `ambient_C`;
+`ambient_kPa` + `air_density_kg_m3` available for future cores — the block
+core still does not consume ambient_C, basis behaviour kept). Presets:
+AUNGPAN (86.8 kPa, SINGLE-SOURCE Twin/SIL B3 record; density 1.004 kg/m³
+at 28 °C) — the boot default; STANDARD (101.325 kPa, 1.172 kg/m³).
+Humidity is GAP (`null`, never invented). Air density is the ideal-gas law
+(R = 287.05 J/kg·K, a universal constant) computed inside the environment,
+never inside a core. `AMBIENT_DEFAULT_C` was removed from `fluids.js`
+(it was defined but imported nowhere); its 28 °C value now lives in the
+world presets. `appState.world` holds the active world; main.js wires it.
+
+### Verification (Node, 2026-12-09 ~15:00; test at /tmp/hmcore2/parity.mjs)
+- `node --check`: all 35 modules PASS (33 + parameters.js + world.js).
+- Parity: 1KD at 2000 rpm / 50% / 115 bar / 82 °C coolant / 95 °C oil —
+  ALL 16 output numbers EXACT vs pre-refactor (oil 2.80/2.77 bar, flow
+  19.4 L/min, visc 3.80 mPa·s, Re 7232, coolant 54.4 L/min, outlet 91.7 °C,
+  heat 34.8 kW, liner 138.7 °C, deck 152.7 °C, skirt 93.0 °C, bore +125.4 µm,
+  deck +373.7 µm, force 83.2 kN, web 67.4 MPa, SF 3.71, defl 2.12 µm).
+- World: AUNGPAN density 1.004, STANDARD 1.172 kg/m³; humidity GAP null.
+- No-params guard: core without params → `step()` returns `{}`.
+- Literal audit of block-core.js: remaining numbers are only global maths
+  (unit conversions, 128, π, toFixed precision) plus comment text (dates,
+  the Vogel 0.008–0.014 Pa·s range note). The core imports nothing but
+  `clamp` + environment fluids.
+
+### Files changed in this round
+- NEW: `src/physics/parameters.js` (104 lines), `src/environment/world.js`
+  (71 lines).
+- REWRITTEN: `src/physics/block-core.js` (156 lines, formulas only).
+- Edited: `src/main.js` (world + params wiring), `src/state.js`
+  (`world: null`), `src/physics/index.js` (export parameters),
+  `src/environment/index.js` (export world), `src/environment/fluids.js`
+  (AMBIENT_DEFAULT_C removed, boundary note), `src/physics/engine-core.js`
+  (rule note), `README.md`, `GOAL.md`, this report.
+
 ## Follow-ups (manager routes; not acted on now)
 
 - **UI-track verification:** the UI Development chat owns first-hand
