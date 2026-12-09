@@ -42,5 +42,8 @@ buildState: {
   caliperGroup: null,
   envRT: null,
   iblEnabled: true,
-  physicsCore: null
+  physicsCore: null,
+  selectedPart: null, // { mesh, name, layer, kind } — click selection (src/three/pick.js)
+  partScales: {}, // part name -> { x, y, z } view scales, re-applied after rebuild
+  pickHelper: null // cyan BoxHelper framing the selected part
 };

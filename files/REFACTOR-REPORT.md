@@ -454,6 +454,43 @@ wired in `src/ui/bindings.js` / `syncWorldUI()` in `src/ui/readouts.js`).
   syncWorldUI), `src/main.js` (syncWorldUI at boot), `README.md`,
   `GOAL.md`, this report.
 
+## §11 Block click-select: part / joint / socket on the 3D model (Han, 2026-12-09 ~15:11)
+
+"Block ကို အရင်လုပ်မယ် — 3d model အပေါ်က parts/joint/socket တစ်ခုစီကို
+နှိပ်ပြီး scale/text input လို့ရအောင်လုပ်."
+
+New module `src/three/pick.js` + a Part tab in the workbench right panel:
+
+- **Click to select:** pointer down/up within 5 px (the caliper's own
+  rule) raycasts the block; the hit mesh is framed by a cyan BoxHelper.
+  Materials are SHARED across meshes, so the highlight never touches a
+  material. Dragging the view does not select; clicking empty space
+  deselects; the picker stands aside while caliper mode is on.
+- **Kind by name rule:** SOCKET = connection/datum point (oil feed,
+  filter pad, gallery plug, mount boss, dowel, datum marker, oil riser),
+  JOINT = rotating/sliding interface (`_Bearing_<n>`, balancer tunnel,
+  lifter boss — but NOT `Main_Bearing_Cap_<n>`, the cap is a PART),
+  PART = everything else. The rule is name-based and approximate; it
+  does not claim a Twin ontology entry.
+- **Scale by text input:** scale X / Y / Z + uniform fields (0.10–3.00),
+  typing applies live to `mesh.scale` (builder meshes are origin-centred
+  geometries with a position, so the scale is about the part itself).
+  Reset returns 1:1:1. Scale is a 3D VIEW transform only — mass / CG /
+  physics use the config values, never the visual scale (the inspector
+  says so). Scales are stored by part NAME (`appState.partScales`) and
+  re-applied after every rebuild, so a preset change does not lose them.
+- **Wiring:** `initPicker()` at boot, `reapplyPartScales()` in `rebuild()`,
+  `tabPart` in HASH_TABS, generic `wireTabs` picks up the new tab.
+
+### Verification (Node, real three r160, 2026-12-09 ~15:12)
+`/tmp/hmcore2/pick-test.mjs` (real meshes in Layer_* groups, real camera,
+simulated pointer clicks): **ALL PASS (30/30)** — classification
+(6 cases), raycast select (cap + datum), inspector sync, live scale X,
+uniform scale, reset, scale survives rebuild (re-bound by name),
+deselect on empty click, drag does not select, caliper mode blocks the
+picker. One rule fix during testing: the first JOINT regex matched
+`Main_Bearing_Cap_1` (contains "Bearing") — narrowed to `_Bearing_<n>`.
+
 ## Follow-ups (manager routes; not acted on now)
 
 - **UI-track verification:** the UI Development chat owns first-hand

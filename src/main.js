@@ -13,6 +13,7 @@ import { METAL_MATERIALS } from "./materials/index.js";
 import { createViewport } from "./three/scene.js";
 import { initCutaway } from "./three/cutaway.js";
 import { initCaliper } from "./three/caliper.js";
+import { initPicker, reapplyPartScales } from "./three/pick.js";
 import { focusBlock } from "./three/view-tools.js";
 import { buildEngineBlockFoundation } from "./geometry/block-builder.js";
 import { HMBlockPhysicsCore } from "./physics/block-core.js";
@@ -39,6 +40,7 @@ function rebuild(cfgInput) {
     params: BLOCK_PHYSICS_PARAMS
   });
   updateAllStaticReadouts();
+  reapplyPartScales(); // stored part scales survive the rebuild (by name)
   appState.physicsCore.step(0.016);
   driveAndTelemetry(0.016);
   return st;
@@ -48,7 +50,8 @@ const HASH_TABS = {
   tabArch: ["left-tab", "arch", "left"], tabAux: ["left-tab", "aux", "left"],
   tabFluid: ["left-tab", "fluid", "left"], tabPresets: ["left-tab", "presets", "left"],
   tabPhysics: ["right-tab", "physics", "right"], tabMetal: ["right-tab", "metal", "right"],
-  tabBackend: ["right-tab", "backend", "right"], tabExport: ["right-tab", "export", "right"]
+  tabBackend: ["right-tab", "backend", "right"], tabExport: ["right-tab", "export", "right"],
+  tabPart: ["right-tab", "part", "right"]
 };
 function activateHashTab() {
   const entry = HASH_TABS[(location.hash || "").slice(1)];
@@ -85,6 +88,7 @@ appState.physicsCore = new HMBlockPhysicsCore({
 });
 initCutaway();
 initCaliper();
+initPicker(); // click a part / joint / socket on the 3D model -> inspector
 initUI({ rebuild, driveAndTelemetry });
 syncFormFromConfig(appState.activeConfig);
 rebuild(appState.activeConfig);
