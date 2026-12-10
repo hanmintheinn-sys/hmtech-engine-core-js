@@ -1,0 +1,3584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Crankshaft True Engineering Simulator v3 — RK4 N-DOF · Ocvirk · Transient Thermal · CAD</title>
+<style>
+  :root {
+    --bg: #090d13;
+    --panel: rgba(13, 19, 29, 0.96);
+    --card: #141d2c;
+    --border: #25344b;
+    --accent: #38bdf8;
+    --accent-2: #f59e0b;
+    --ok: #22c55e;
+    --warn: #f97316;
+    --danger: #ef4444;
+    --text: #e6edf7;
+    --muted: #8ea0b8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 12px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #viewport {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    background: radial-gradient(circle at 58% 45%, #182334 0%, #0b111a 65%, #06090e 100%);
+  }
+  canvas.three-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  #topbar {
+    position: fixed; top: 8px; left: 374px; right: 10px; z-index: 20;
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none;
+  }
+  #topbar > * { pointer-events: auto; }
+  .layout-strip {
+    display: flex; flex-wrap: wrap; gap: 3px;
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 4px; border-radius: 9px; backdrop-filter: blur(8px);
+    box-shadow: 0 6px 22px rgba(0,0,0,0.45);
+  }
+  .layout-btn {
+    background: #172132; color: var(--muted); border: 1px solid #26354d;
+    border-radius: 5px; padding: 4px 8px; font-weight: 700; font-size: 11px;
+    cursor: pointer; transition: all 0.15s; font-family: var(--mono);
+  }
+  .layout-btn:hover { color: #fff; border-color: var(--accent); }
+  .layout-btn.active {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    color: #fff; border-color: #7dd3fc; box-shadow: 0 0 10px rgba(56,189,248,0.35);
+  }
+
+  #telemetry {
+    display: flex; flex-wrap: wrap; gap: 3px; margin-left: auto;
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 4px 8px; border-radius: 9px; backdrop-filter: blur(8px);
+    font-family: var(--mono); font-size: 10px;
+  }
+  .stat-chip { display: flex; flex-direction: column; padding: 1px 6px; border-right: 1px solid #223045; }
+  .stat-chip:last-child { border-right: none; }
+  .stat-lbl { color: var(--muted); font-size: 8px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .stat-val { color: #fff; font-weight: 700; font-size: 11px; }
+  .stat-val.accent { color: var(--accent); }
+  .stat-val.gold { color: var(--accent-2); }
+  .stat-val.ok { color: var(--ok); }
+  .stat-val.warn { color: var(--warn); }
+  .stat-val.danger { color: var(--danger); }
+
+  #sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 364px; z-index: 30;
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; backdrop-filter: blur(12px);
+    box-shadow: 6px 0 30px rgba(0,0,0,0.55); transition: transform 0.25s ease;
+  }
+  #sidebar.collapsed { transform: translateX(-100%); }
+  .sb-header {
+    padding: 9px 12px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(180deg, #141e2e, #0e141f);
+  }
+  .sb-title { font-size: 13px; font-weight: 800; letter-spacing: 0.3px; }
+  .sb-sub { font-size: 9px; color: var(--accent); font-family: var(--mono); margin-top: 2px; }
+  .icon-btn {
+    background: #1a2538; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 9px; cursor: pointer; font-size: 12px; font-weight: 700;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: #fff; }
+
+  .tabs {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
+    padding: 6px 8px; border-bottom: 1px solid var(--border); background: #0c121b;
+  }
+  .tab-btn {
+    background: #131c2a; color: var(--muted); border: 1px solid transparent;
+    border-radius: 5px; padding: 6px 2px; font-size: 10px; font-weight: 700; cursor: pointer; text-align: center;
+  }
+  .tab-btn.active { background: #1d2c44; color: var(--accent); border-color: #2f4b73; }
+
+  .sb-body { flex: 1; overflow-y: auto; padding: 8px 10px 26px 10px; scrollbar-width: thin; scrollbar-color: #2b3c56 transparent; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .group { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; margin-bottom: 8px; }
+  .group-title {
+    font-size: 10px; font-weight: 800; color: var(--accent); text-transform: uppercase;
+    letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .row { margin-bottom: 6px; }
+  .row:last-child { margin-bottom: 0; }
+  .row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; font-size: 10.5px; }
+  .row-head label { color: #cbd5e1; }
+  .row-val {
+    font-family: var(--mono); font-size: 10.5px; color: #fff;
+    background: #0c121c; border: 1px solid #26344a; border-radius: 4px; padding: 1px 5px; min-width: 58px; text-align: right;
+  }
+  input[type="range"] { width: 100%; height: 5px; accent-color: var(--accent); cursor: pointer; background: #233044; border-radius: 4px; }
+  select, input[type="text"], input[type="number"] {
+    width: 100%; background: #0b111b; color: #fff; border: 1px solid #2b3c56;
+    border-radius: 5px; padding: 5px 7px; font-size: 11px; font-family: var(--sans);
+  }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+
+  .inline-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .inline-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+  .flex-row { display: flex; gap: 5px; align-items: center; }
+
+  .btn {
+    width: 100%; padding: 6px 8px; border-radius: 6px; font-weight: 700; font-size: 11px;
+    cursor: pointer; border: 1px solid #2e4260; background: #1a273b; color: #e2e8f0; transition: all 0.15s;
+  }
+  .btn:hover { background: #233652; border-color: var(--accent); color: #fff; }
+  .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: #60a5fa; color: #fff; }
+  .btn-gold { background: linear-gradient(135deg, #d97706, #b45309); border-color: #fbbf24; color: #fff; }
+  .btn-ok { background: linear-gradient(135deg, #16a34a, #15803d); border-color: #4ade80; color: #fff; }
+  .btn-cyan { background: linear-gradient(135deg, #0891b2, #0e7490); border-color: #22d3ee; color: #fff; }
+
+  .check-row { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; font-size: 11px; color: #cbd5e1; }
+  .check-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+  .info-box {
+    background: #0a0f18; border: 1px solid #223045; border-radius: 6px;
+    padding: 6px 8px; font-family: var(--mono); font-size: 10px; line-height: 1.5; color: #b7c8de;
+  }
+  .info-box strong { color: #fff; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9px; font-family: var(--mono); font-weight: 800; background: #1e2d44; color: var(--accent); }
+  .badge.ok { background: rgba(34,197,94,0.18); color: #4ade80; border: 1px solid rgba(74,222,128,0.4); }
+  .badge.warn { background: rgba(249,115,22,0.2); color: #fb923c; border: 1px solid rgba(251,146,60,0.45); }
+  .badge.danger { background: rgba(239,68,68,0.22); color: #f87171; border: 1px solid rgba(248,113,113,0.45); }
+
+  .tensor-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 4px; text-align: right; font-size: 9.5px; }
+  .tensor-cell { background: #111927; border: 1px solid #1f2e45; border-radius: 3px; padding: 2px 4px; }
+
+  #heatmapLegend {
+    position: fixed; right: 12px; top: 64px; z-index: 20;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 9px; width: 162px;
+    display: none; backdrop-filter: blur(8px); font-family: var(--mono);
+  }
+  #heatmapLegend.show { display: block; }
+  .hm-title { font-size: 9.5px; font-weight: 800; color: #fff; margin-bottom: 4px; text-transform: uppercase; }
+  .hm-bar { height: 10px; border-radius: 4px; margin-bottom: 4px; background: linear-gradient(90deg, #1d4ed8, #06b6d4, #22c55e, #eab308, #f97316, #ef4444); }
+  .hm-labels { display: flex; justify-content: space-between; font-size: 9px; color: var(--muted); }
+
+  #scopePanel {
+    position: fixed; bottom: 50px; right: 12px; z-index: 20;
+    width: 344px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 9px; padding: 7px 8px; backdrop-filter: blur(10px);
+    box-shadow: 0 8px 26px rgba(0,0,0,0.55);
+  }
+  #scopePanel.hidden { display: none; }
+  .scope-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; gap: 3px; }
+  .scope-tabs { display: flex; flex-wrap: wrap; gap: 3px; }
+  .sbtn {
+    background: #162030; color: var(--muted); border: 1px solid #26354d;
+    border-radius: 4px; padding: 2px 6px; font-size: 9px; font-weight: 700; cursor: pointer; font-family: var(--mono);
+  }
+  .sbtn.active { background: #0369a1; color: #fff; border-color: #38bdf8; }
+  #scopeCanvas { width: 100%; height: 132px; display: block; background: #070b11; border: 1px solid #1d2b40; border-radius: 5px; }
+
+  #viewbar {
+    position: fixed; bottom: 8px; right: 12px; z-index: 20;
+    display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 5px 7px; border-radius: 9px; backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .vbtn {
+    background: #182233; color: #cbd5e1; border: 1px solid #2a3a52;
+    border-radius: 5px; padding: 4px 6px; font-size: 10px; font-weight: 700; cursor: pointer; font-family: var(--mono);
+  }
+  .vbtn:hover { border-color: var(--accent); color: #fff; }
+  .vbtn.active { background: #0369a1; border-color: #38bdf8; color: #fff; }
+  .vbtn.thermal-on { background: #b45309; border-color: #fbbf24; color: #fff; }
+  .vbtn.stress-on { background: #b91c1c; border-color: #f87171; color: #fff; }
+  .vbtn.oil-on { background: #0e7490; border-color: #22d3ee; color: #fff; }
+
+  #openSidebarBtn {
+    position: fixed; top: 8px; left: 8px; z-index: 25;
+    display: none; padding: 7px 10px; border-radius: 8px;
+    background: linear-gradient(135deg, #0284c7, #1d4ed8);
+    color: #fff; border: 1px solid #7dd3fc; font-weight: 800; font-size: 11px;
+    cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  #sidebar.collapsed ~ #openSidebarBtn { display: block; }
+  #sidebar.collapsed ~ #topbar { left: 118px; }
+
+  #toast {
+    position: fixed; bottom: 54px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #fff; border: 1px solid var(--accent);
+    padding: 7px 14px; border-radius: 8px; font-size: 11px; font-weight: 700;
+    z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.65);
+  }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 860px) {
+    #sidebar { width: 91vw; max-width: 364px; }
+    #topbar { left: 8px; top: 44px; right: 8px; }
+    #sidebar.collapsed ~ #topbar { left: 8px; top: 44px; }
+    #openSidebarBtn { display: block; }
+    #telemetry { width: 100%; justify-content: space-between; }
+    #viewbar { left: 8px; right: 8px; bottom: 6px; justify-content: center; }
+    #scopePanel { width: calc(100vw - 16px); left: 8px; right: 8px; bottom: 50px; }
+    #heatmapLegend { top: 124px; right: 8px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="viewport"></div>
+
+<aside id="sidebar">
+  <div class="sb-header">
+    <div>
+      <div class="sb-title">TRUE CRANKSHAFT SIMULATOR v3</div>
+      <div class="sb-sub">Coupled N-DOF RK4 · Wiebe/Ext P(θ) · Ocvirk Oil · Transient T(t)</div>
+    </div>
+    <button class="icon-btn" id="closeSidebarBtn" title="Hide Panel">✕</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tab-layout">Layout</button>
+    <button class="tab-btn" data-tab="tab-geo">Journals</button>
+    <button class="tab-btn" data-tab="tab-dyn">Balance</button>
+    <button class="tab-btn" data-tab="tab-therm">Therm/FEA</button>
+    <button class="tab-btn" data-tab="tab-sim">RK4/CAD</button>
+  </div>
+
+  <div class="sb-body">
+    <!-- TAB 1: LAYOUT & LENGTH -->
+    <div class="tab-pane active" id="tab-layout">
+      <div class="group">
+        <div class="group-title">Engine Preset &amp; Crank Phase</div>
+        <div class="row">
+          <div class="row-head"><label>Real Engine Preset</label></div>
+          <select id="presetSelect">
+            <option value="custom">— Keep Current Dimensions —</option>
+            <option value="single250">1-Cyl 250cc Motorcycle (Stroke 62 mm)</option>
+            <option value="i2_270">I2 700cc 270° Twin (Stroke 68.6 mm)</option>
+            <option value="v2_1200">V2 1200cc 45° Cruiser (Stroke 96 mm)</option>
+            <option value="i3_1000">I3 1.0L Turbo (Stroke 82 mm)</option>
+            <option value="i4_1kd">I4 Toyota 1KD-FTV 3.0L CRDI Diesel (103.8 mm)</option>
+            <option value="i4_k20">I4 Honda K20A 2.0L High-RPM (86 mm)</option>
+            <option value="v4_1100">V4 1100cc 65° Superbike (52.3 mm)</option>
+            <option value="i5_25t">I5 2.5L Turbo 72° (92.8 mm)</option>
+            <option value="i6_2jz">I6 Toyota 2JZ-GTE 3.0L (86 mm)</option>
+            <option value="v6_35">V6 3.5L 60° Split-Pin Even-Fire (83 mm)</option>
+            <option value="v8_ls">V8 6.2L 90° Crossplane (92 mm)</option>
+            <option value="v8_flat">V8 4.5L 90° Flatplane Exotic (81 mm)</option>
+            <option value="v10_52">V10 5.2L 90° Split-Pin 18° (92.8 mm)</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="row-head"><label>Crank Phase / Pin Variant</label></div>
+          <select id="variantSelect"></select>
+        </div>
+        <div class="row" id="vBankRow" style="display:none;">
+          <div class="row-head"><label>V-Engine Bank Angle</label><span class="row-val" id="val_vBankAngle">90°</span></div>
+          <input type="range" id="vBankAngle" min="15" max="180" step="1" value="90" />
+        </div>
+        <div class="row" id="splitAngleRow" style="display:none;">
+          <div class="row-head"><label>Split-Pin Offset Angle</label><span class="row-val" id="val_splitAngle">30°</span></div>
+          <input type="range" id="splitAngle" min="10" max="90" step="1" value="30" />
+        </div>
+        <div class="row">
+          <div class="row-head"><label>Custom Throw Angles (° comma list)</label></div>
+          <div class="flex-row">
+            <input type="text" id="customAngles" placeholder="Auto (e.g. 0, 180, 180, 0)" />
+            <button class="btn" id="applyAnglesBtn" style="width:auto;padding:5px 9px;">Set</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">
+          <span>Stroke &amp; Total Crank Length</span>
+          <span class="badge" id="badgeTotalLen">0 mm</span>
+        </div>
+        <div class="row">
+          <div class="row-head"><label>Stroke (2 × Crank Radius)</label><span class="row-val" id="val_stroke">90.0 mm</span></div>
+          <input type="range" id="stroke" min="24" max="170" step="0.5" value="90" />
+        </div>
+        <div class="row">
+          <div class="row-head"><label>Target Total Length (Auto-Fit Axial)</label><span class="row-val" id="val_targetLen">460 mm</span></div>
+          <div class="flex-row">
+            <input type="range" id="targetLen" min="110" max="1200" step="2" value="460" />
+            <button class="btn btn-primary" id="fitLengthBtn" style="width:auto;padding:5px 9px;">Fit</button>
+          </div>
+        </div>
+        <div class="info-box" id="layoutSummary"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Front Snout &amp; Rear Flywheel Flange</div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Snout Len</label><span class="row-val" id="val_snoutLen">55 mm</span></div>
+            <input type="range" id="snoutLen" min="15" max="130" step="1" value="55" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Snout Dia</label><span class="row-val" id="val_snoutDia">34 mm</span></div>
+            <input type="range" id="snoutDia" min="14" max="75" step="1" value="34" />
+          </div>
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Flange Dia</label><span class="row-val" id="val_flangeDia">96 mm</span></div>
+            <input type="range" id="flangeDia" min="42" max="175" step="1" value="96" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Flange Thk</label><span class="row-val" id="val_flangeThick">16 mm</span></div>
+            <input type="range" id="flangeThick" min="6" max="36" step="1" value="16" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-head"><label>Rear Seal Collar Length</label><span class="row-val" id="val_rearSealLen">22 mm</span></div>
+          <input type="range" id="rearSealLen" min="8" max="50" step="1" value="22" />
+        </div>
+        <div class="row inline-2">
+          <div>
+            <div class="row-head"><label>Flange Bolts</label></div>
+            <select id="flangeBolts"><option value="4">4 Bolts</option><option value="6" selected>6 Bolts</option><option value="8">8 Bolts</option><option value="10">10 Bolts</option></select>
+          </div>
+          <div>
+            <div class="row-head"><label>Snout Keyway</label></div>
+            <select id="snoutKeyway"><option value="1" selected>Machined Key</option><option value="0">Plain Shaft</option></select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: JOURNALS, WEBS & COUNTERWEIGHTS -->
+    <div class="tab-pane" id="tab-geo">
+      <div class="group">
+        <div class="group-title">Main &amp; Rod Journals</div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Main Dia</label><span class="row-val" id="val_mainDia">58.0 mm</span></div>
+            <input type="range" id="mainDia" min="20" max="120" step="0.5" value="58" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Main Width</label><span class="row-val" id="val_mainWidth">26.0 mm</span></div>
+            <input type="range" id="mainWidth" min="12" max="65" step="0.5" value="26" />
+          </div>
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Rod Pin Dia</label><span class="row-val" id="val_rodDia">50.0 mm</span></div>
+            <input type="range" id="rodDia" min="16" max="105" step="0.5" value="50" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Rod Width</label><span class="row-val" id="val_rodWidth">24.0 mm</span></div>
+            <input type="range" id="rodWidth" min="10" max="55" step="0.5" value="24" />
+          </div>
+        </div>
+        <div class="row" id="vRodGapRow">
+          <div class="row-head"><label>V-Shared Pin Side Clearance</label><span class="row-val" id="val_vRodGap">2.0 mm</span></div>
+          <input type="range" id="vRodGap" min="0" max="8" step="0.5" value="2.0" />
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Hollow Pin %</label><span class="row-val" id="val_hollowPct">0%</span></div>
+            <input type="range" id="hollowPct" min="0" max="55" step="5" value="0" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Fillet Rad r_f</label><span class="row-val" id="val_bevel">2.2 mm</span></div>
+            <input type="range" id="bevel" min="0.6" max="5.0" step="0.2" value="2.2" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-head"><label>Cold Bearing Radial Clearance (c₀)</label><span class="row-val" id="val_coldClearance">0.045 mm</span></div>
+          <input type="range" id="coldClearance" min="0.015" max="0.120" step="0.005" value="0.045" />
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Crank Webs &amp; Counterweights</div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Web Thick</label><span class="row-val" id="val_webThick">16.0 mm</span></div>
+            <input type="range" id="webThick" min="7" max="42" step="0.5" value="16" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Web Width</label><span class="row-val" id="val_webWidth">74.0 mm</span></div>
+            <input type="range" id="webWidth" min="28" max="155" step="1" value="74" />
+          </div>
+        </div>
+        <div class="row inline-2">
+          <div>
+            <div class="row-head"><label>CW Placement</label></div>
+            <select id="cwMode"><option value="full" selected>Full (All Webs)</option><option value="half">Half / OEM</option><option value="outer">Outer Only</option><option value="none">None (Plain)</option></select>
+          </div>
+          <div>
+            <div class="row-head"><label>CW Profile</label></div>
+            <select id="cwStyle"><option value="fan" selected>Forged Fan</option><option value="fullcircle">Full-Circle Heavy</option><option value="knife">Knife-Edge Billet</option><option value="compact">Compact Sector</option></select>
+          </div>
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>CW Radius</label><span class="row-val" id="val_cwRadius">78.0 mm</span></div>
+            <input type="range" id="cwRadius" min="32" max="165" step="0.5" value="78" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>CW Arc</label><span class="row-val" id="val_cwArc">120°</span></div>
+            <input type="range" id="cwArc" min="40" max="170" step="1" value="120" />
+          </div>
+        </div>
+        <div class="inline-3">
+          <div class="row">
+            <div class="row-head"><label>CW Thk</label><span class="row-val" id="val_cwThickScale">1.00×</span></div>
+            <input type="range" id="cwThickScale" min="0.7" max="1.45" step="0.05" value="1.0" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Pin Mgn</label><span class="row-val" id="val_pinMargin">7.0 mm</span></div>
+            <input type="range" id="pinMargin" min="3" max="22" step="0.5" value="7" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>CW Phs</label><span class="row-val" id="val_cwPhase">0°</span></div>
+            <input type="range" id="cwPhase" min="-20" max="20" step="1" value="0" />
+          </div>
+        </div>
+        <div class="check-row"><span>Cross-Drilled Oil Galleries (Subtracted Mass)</span><input type="checkbox" id="showOil" checked /></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Crankshaft Alloy Properties</div>
+        <div class="row">
+          <select id="materialSelect">
+            <option value="steel4340" selected>4340 Forged Chromoly Steel (7850 kg/m³)</option>
+            <option value="en40b">EN40B Billet Nitrided Steel (7840 kg/m³)</option>
+            <option value="iron">GGG70 Ductile Cast Iron (7100 kg/m³)</option>
+            <option value="ti">Ti-6Al-4V Billet Titanium (4430 kg/m³)</option>
+            <option value="al">7075-T6 Billet Aluminum (2810 kg/m³)</option>
+          </select>
+        </div>
+        <div class="info-box" id="matPropsBox"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: BALANCE, 3x3 INERTIA & BEARING LOADS -->
+    <div class="tab-pane" id="tab-dyn">
+      <div class="group">
+        <div class="group-title">Reciprocating &amp; Drivetrain Inertia</div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Bore Dia</label><span class="row-val" id="val_boreDia">86.0 mm</span></div>
+            <input type="range" id="boreDia" min="45" max="150" step="0.5" value="86" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Con-Rod Len</label><span class="row-val" id="val_rodLen">150.0 mm</span></div>
+            <input type="range" id="rodLen" min="80" max="280" step="1" value="150" />
+          </div>
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Piston+Pin</label><span class="row-val" id="val_pistonMass">420 g</span></div>
+            <input type="range" id="pistonMass" min="120" max="1600" step="10" value="420" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Con-Rod</label><span class="row-val" id="val_rodMass">580 g</span></div>
+            <input type="range" id="rodMass" min="180" max="1800" step="10" value="580" />
+          </div>
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Rod Big-End %</label><span class="row-val" id="val_rodRotPct">68%</span></div>
+            <input type="range" id="rodRotPct" min="50" max="80" step="1" value="68" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Balance Factor</label><span class="row-val" id="val_balanceFactor">50%</span></div>
+            <input type="range" id="balanceFactor" min="0" max="100" step="1" value="50" />
+          </div>
+        </div>
+        <div class="inline-3">
+          <div class="row">
+            <div class="row-head"><label>Fly Izz</label><span class="row-val" id="val_flywheelI">0.140</span></div>
+            <input type="range" id="flywheelI" min="0.015" max="0.650" step="0.005" value="0.140" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Dmp Izz</label><span class="row-val" id="val_damperI">0.0045</span></div>
+            <input type="range" id="damperI" min="0.0005" max="0.030" step="0.0005" value="0.0045" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Dmp ζ</label><span class="row-val" id="val_damperZeta">0.18</span></div>
+            <input type="range" id="damperZeta" min="0.02" max="0.55" step="0.02" value="0.18" />
+          </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">
+          <span>2-Plane Dynamic Balance &amp; Shaking</span>
+          <span class="badge" id="badgeBalance">BALANCED</span>
+        </div>
+        <div class="info-box" id="balanceBox"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Exact 3×3 Inertia Tensor (about CoM, kg·m²)</div>
+        <div class="info-box" id="inertiaBox"></div>
+      </div>
+    </div>
+
+    <!-- TAB 4: TRANSIENT THERMAL, OCVIRK OIL FILM & FEA -->
+    <div class="tab-pane" id="tab-therm">
+      <div class="group">
+        <div class="group-title">Combustion Thermo &amp; Lubrication Boundary</div>
+        <div class="row inline-2">
+          <div>
+            <div class="row-head"><label>Thermo Fuel Model</label></div>
+            <select id="fuelMode"><option value="gasoline" selected>Wiebe Gasoline (SI)</option><option value="diesel">Wiebe CRDI Diesel (CI)</option></select>
+          </div>
+          <div>
+            <div class="row-head"><label>Oil Grade (Arrhenius)</label></div>
+            <select id="oilGrade"><option value="0W-20">SAE 0W-20</option><option value="5W-30" selected>SAE 5W-30</option><option value="10W-40">SAE 10W-40</option><option value="15W-40">SAE 15W-40</option></select>
+          </div>
+        </div>
+        <div class="inline-3">
+          <div class="row">
+            <div class="row-head"><label>CR r_c</label><span class="row-val" id="val_rc">10.5</span></div>
+            <input type="range" id="rc" min="7.0" max="22.0" step="0.1" value="10.5" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Boost</label><span class="row-val" id="val_boostBar">1.0 bar</span></div>
+            <input type="range" id="boostBar" min="0.9" max="3.2" step="0.1" value="1.0" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Ref RPM</label><span class="row-val" id="val_opRpm">4500</span></div>
+            <input type="range" id="opRpm" min="600" max="12000" step="100" value="4500" />
+          </div>
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Oil Sump Temp</label><span class="row-val" id="val_oilTemp">95 °C</span></div>
+            <input type="range" id="oilTemp" min="30" max="145" step="1" value="95" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Ambient Cold</label><span class="row-val" id="val_ambientTemp">20 °C</span></div>
+            <input type="range" id="ambientTemp" min="-10" max="45" step="1" value="20" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-head"><label>Engine Block Alloy (Differential CTE)</label></div>
+          <select id="blockMaterial">
+            <option value="iron" selected>Cast Iron Block (11.5 µm/m·K)</option>
+            <option value="aluminum">Aluminum Alloy Block (23.0 µm/m·K)</option>
+            <option value="steel">Billet Steel Block (12.0 µm/m·K)</option>
+          </select>
+        </div>
+        <div class="row inline-2">
+          <button class="btn btn-cyan" id="btnColdStart">❄ Cold Start (20°C)</button>
+          <button class="btn btn-gold" id="btnSteadyTherm">🔥 Jump Steady-State</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">
+          <span>Transient Thermal &amp; Ocvirk Oil Film</span>
+          <span class="badge ok" id="badgeFilm">h_min OK</span>
+        </div>
+        <div class="info-box" id="thermalBox"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">
+          <span>Live &amp; Peak Structural FEA Stress</span>
+          <span class="badge ok" id="badgeSafety">SF —</span>
+        </div>
+        <div class="info-box" id="stressBox"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">
+          <span>N-DOF Torsional Modes (Jacobi Eigen)</span>
+          <span class="badge" id="badgeCrit">fn1 —</span>
+        </div>
+        <div class="info-box" id="torsionalBox"></div>
+      </div>
+    </div>
+
+    <!-- TAB 5: COUPLED RK4 SIMULATION, EXTERNAL P(theta) API & CAD EXPORT -->
+    <div class="tab-pane" id="tab-sim">
+      <div class="group">
+        <div class="group-title">Coupled N-DOF RK4 Runtime</div>
+        <div class="row">
+          <div class="row-head"><label>Physics Solver Mode</label></div>
+          <select id="simMode">
+            <option value="rk4" selected>Coupled N-DOF RK4 + Lagrangian Inertia</option>
+            <option value="kinematic">Constant RPM Kinematic (Live Ocvirk/Thermal)</option>
+          </select>
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Throttle</label><span class="row-val" id="val_throttle">40%</span></div>
+            <input type="range" id="throttle" min="0" max="100" step="1" value="40" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Dyno Load</label><span class="row-val" id="val_dynoLoad">90 N·m</span></div>
+            <input type="range" id="dynoLoad" min="0" max="900" step="10" value="90" />
+          </div>
+        </div>
+        <div class="inline-2">
+          <div class="row">
+            <div class="row-head"><label>Sim Time-Scale</label><span class="row-val" id="val_timeScale">0.06×</span></div>
+            <input type="range" id="timeScale" min="0.01" max="0.40" step="0.01" value="0.06" />
+          </div>
+          <div class="row">
+            <div class="row-head"><label>Thermal Accel</label><span class="row-val" id="val_thermalScale">40×</span></div>
+            <input type="range" id="thermalScale" min="1" max="200" step="1" value="40" />
+          </div>
+        </div>
+        <div class="row inline-3">
+          <button class="btn btn-ok" id="toggleSpinBtn">▶ Run RK4</button>
+          <button class="btn btn-gold" id="pulseStarterBtn">⚡ Kick</button>
+          <button class="btn" id="resetAngleBtn">↺ TDC 0°</button>
+        </div>
+        <div class="check-row"><span>Show 3D Main Brg &amp; Shaking Force Vectors</span><input type="checkbox" id="showVectors" checked /></div>
+        <div class="check-row"><span>Exaggerate Live RK4 Torsional Twist (×35)</span><input type="checkbox" id="showTwist" checked /></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">External Pressure P_i(θ) Injection API</div>
+        <div class="check-row"><span>Override Wiebe with External Pressure Trace P(θ)</span><input type="checkbox" id="useExtPressure" /></div>
+        <div class="row">
+          <div class="row-head"><label>External Pressure Trace P(θ) — control points over 720° cycle (bar, comma list)</label></div>
+          <input type="text" id="extPressureBar" value="120, 1.2, 8.5, 1.1" />
+        </div>
+        <div class="info-box" id="rk4TelemetryBox"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">CAD Pivot, Scale &amp; Export Suite</div>
+        <div class="row">
+          <div class="row-head"><label>Coordinate Origin (Z = 0)</label></div>
+          <select id="originMode">
+            <option value="center" selected>Geometric Center</option>
+            <option value="main1">Main Journal #1 Center</option>
+            <option value="rear">Rear Flywheel Flange</option>
+            <option value="front">Front Snout Tip</option>
+          </select>
+        </div>
+        <div class="inline-2" style="margin-bottom:6px;">
+          <select id="glbScale"><option value="0.001" selected>GLB: Meters (Sim)</option><option value="1">GLB: mm (CAD)</option></select>
+          <select id="meshQuality"><option value="24">Fast (24)</option><option value="40" selected>CAD (40)</option><option value="64">Ultra (64)</option></select>
+        </div>
+        <div class="row inline-2">
+          <button class="btn btn-primary" id="exportGlbBtn">⬇ .GLB</button>
+          <button class="btn btn-ok" id="exportStlBtn">⬇ .STL (mm)</button>
+        </div>
+        <div class="row inline-2">
+          <button class="btn" id="exportObjBtn">⬇ .OBJ (mm)</button>
+          <button class="btn btn-gold" id="exportJsonBtn">⬇ v3 Physics .JSON</button>
+        </div>
+        <div class="row inline-2">
+          <button class="btn btn-primary" id="exportCadQueryBtn">⬇ CadQuery (.STEP)</button>
+          <button class="btn" id="exportScadBtn">⬇ OpenSCAD (.scad)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<button id="openSidebarBtn">⚙ Sim Controls</button>
+
+<div id="topbar">
+  <div class="layout-strip" id="layoutStrip">
+    <button class="layout-btn" data-layout="1">1</button>
+    <button class="layout-btn" data-layout="I2">I2</button>
+    <button class="layout-btn" data-layout="V2">V2</button>
+    <button class="layout-btn" data-layout="I3">I3</button>
+    <button class="layout-btn active" data-layout="I4">I4</button>
+    <button class="layout-btn" data-layout="V4">V4</button>
+    <button class="layout-btn" data-layout="I5">I5</button>
+    <button class="layout-btn" data-layout="I6">I6</button>
+    <button class="layout-btn" data-layout="V6">V6</button>
+    <button class="layout-btn" data-layout="V8">V8</button>
+    <button class="layout-btn" data-layout="V10">V10</button>
+  </div>
+
+  <div id="telemetry">
+    <div class="stat-chip"><span class="stat-lbl">Length / ΔL</span><span class="stat-val accent" id="hudLen">—</span></div>
+    <div class="stat-chip"><span class="stat-lbl">Mass / Izz</span><span class="stat-val gold" id="hudMass">—</span></div>
+    <div class="stat-chip"><span class="stat-lbl">Max T(t)</span><span class="stat-val warn" id="hudTemp">—</span></div>
+    <div class="stat-chip"><span class="stat-lbl">Min h_min</span><span class="stat-val ok" id="hudFilm">—</span></div>
+    <div class="stat-chip"><span class="stat-lbl">von Mises</span><span class="stat-val ok" id="hudStress">—</span></div>
+    <div class="stat-chip"><span class="stat-lbl">RK4 RPM</span><span class="stat-val accent" id="hudRpm">900</span></div>
+  </div>
+</div>
+
+<div id="heatmapLegend">
+  <div class="hm-title" id="hmTitle">THERMAL MAP (°C)</div>
+  <div class="hm-bar"></div>
+  <div class="hm-labels"><span id="hmMin">20°C</span><span id="hmMid">70°C</span><span id="hmMax">120°C</span></div>
+</div>
+
+<div id="scopePanel">
+  <div class="scope-head">
+    <div class="scope-tabs">
+      <button class="sbtn active" data-scope="torque">P-θ/Tq</button>
+      <button class="sbtn" data-scope="orbit">Brg Orbit</button>
+      <button class="sbtn" data-scope="twist">RK4 Twist</button>
+      <button class="sbtn" data-scope="thermal">Temp T(z)</button>
+      <button class="sbtn" data-scope="shake">Shake F</button>
+    </div>
+    <button class="sbtn" id="closeScopeBtn">✕</button>
+  </div>
+  <canvas id="scopeCanvas" width="328" height="132"></canvas>
+</div>
+
+<div id="viewbar">
+  <button class="vbtn" id="camIso">ISO</button>
+  <button class="vbtn" id="camSide">SIDE</button>
+  <button class="vbtn" id="camFront">FRONT</button>
+  <button class="vbtn" id="camTop">TOP</button>
+  <button class="vbtn active" id="modeMetal">METAL</button>
+  <button class="vbtn" id="modeThermal">THERMAL</button>
+  <button class="vbtn" id="modeStress">STRESS</button>
+  <button class="vbtn" id="modeOil">OIL FILM</button>
+  <button class="vbtn" id="modeXray">X-RAY</button>
+  <button class="vbtn" id="btnWire">WIRE</button>
+  <button class="vbtn active" id="btnScope">SCOPE</button>
+  <button class="vbtn" id="btnSpinQuick">▶ RUN</button>
+</div>
+
+<div id="toast">True Engineering Simulator v3 Ready</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+// --- INLINED MODULE: crank_materials.js ---
+/**
+ * crank_materials.js — Headless Thermo-Mechanical Materials, Layouts, Oils & Engine Presets
+ * Pure ES Module (Zero DOM / Zero Three.js dependencies)
+ */
+
+const LAYOUTS = {
+  '1':   { name:'Single Cylinder (1)', cylinders:1, isV:false, defaultBank:0, variants:[
+    { id:'std', label:'Standard 1-Throw (0°)', throws:[0], firing:[0], split:false, balance:'Unbalanced 1st & 2nd order forces (balance shaft recommended)' }
+  ]},
+  'I2':  { name:'Inline-2 (I2)', cylinders:2, isV:false, defaultBank:0, variants:[
+    { id:'180', label:'180° Crank (0°, 180°)', throws:[0,180], firing:[0,180], split:false, balance:'Primary force = 0; primary rocking couple present' },
+    { id:'360', label:'360° Parallel Twin (0°, 0°)', throws:[0,0], firing:[0,360], split:false, balance:'Even 360° firing; high primary vertical shake' },
+    { id:'270', label:'270° Crossplane Twin (0°, 270°)', throws:[0,270], firing:[0,270], split:false, balance:'V-Twin torque cadence; minimal 2nd-order inertia torque' }
+  ]},
+  'V2':  { name:'V-Twin (V2)', cylinders:2, isV:true, defaultBank:90, variants:[
+    { id:'shared', label:'Shared Wide Crankpin (1 Throw)', throws:[0], firing:[0,450], split:false, balance:'90° V-Twin achieves near-zero primary force with 50% CW' },
+    { id:'split',  label:'Split-Pin Offset Crankpin', throws:[0], firing:[0,360], split:true, defaultSplit:30, balance:'Split-pin even-fire V-Twin' }
+  ]},
+  'I3':  { name:'Inline-3 (I3)', cylinders:3, isV:false, defaultBank:0, variants:[
+    { id:'120', label:'120° Even-Fire (0°, 120°, 240°)', throws:[0,120,240], firing:[0,240,480], split:false, balance:'Zero primary & secondary forces; rocking couple present' }
+  ]},
+  'I4':  { name:'Inline-4 (I4)', cylinders:4, isV:false, defaultBank:0, variants:[
+    { id:'flat',  label:'180° Flatplane (0°, 180°, 180°, 0°)', throws:[0,180,180,0], firing:[0,540,180,360], split:false, balance:'Zero primary force & couples; strong 2nd-order vertical force' },
+    { id:'cross', label:'90° Crossplane (0°, 90°, 270°, 180°)', throws:[0,90,270,180], firing:[0,270,450,180], split:false, balance:'Zero 2nd-order inertia torque; primary rocking couple' }
+  ]},
+  'V4':  { name:'V4', cylinders:4, isV:true, defaultBank:90, variants:[
+    { id:'shared180', label:'Shared-Pin 180° (0°, 180°)', throws:[0,180], firing:[0,270,360,630], split:false, balance:'Compact 2-throw V4; 90° V4 eliminates primary force' },
+    { id:'shared360', label:'Shared-Pin 360° (0°, 0°)', throws:[0,0], firing:[0,90,360,450], split:false, balance:'Big-bang paired crankpins' },
+    { id:'split60',   label:'Split-Pin V4 (Offset Throws)', throws:[0,180], firing:[0,180,360,540], split:true, defaultSplit:60, balance:'Narrow-angle V4 even-fire split-pin' }
+  ]},
+  'I5':  { name:'Inline-5 (I5)', cylinders:5, isV:false, defaultBank:0, variants:[
+    { id:'72', label:'72° Even-Fire (0°, 144°, 288°, 72°, 216°)', throws:[0,144,288,72,216], firing:[0,144,576,288,432], split:false, balance:'1-2-4-5-3 even 144° firing; zero 1st/2nd forces, rocking couple' }
+  ]},
+  'I6':  { name:'Inline-6 (I6)', cylinders:6, isV:false, defaultBank:0, variants:[
+    { id:'120sym', label:'120° Symmetric (0°, 240°, 120°, 120°, 240°, 0°)', throws:[0,240,120,120,240,0], firing:[0,480,240,600,120,360], split:false, balance:'Inherently balanced (zero 1st & 2nd order force AND couple)' }
+  ]},
+  'V6':  { name:'V6', cylinders:6, isV:true, defaultBank:60, variants:[
+    { id:'split60',   label:'60° V6 Split-Pin (60° split, Even-Fire)', throws:[0,120,240], firing:[0,120,240,360,480,600], split:true, defaultSplit:60, balance:'Even 120° firing; zero primary & secondary shaking forces' },
+    { id:'split30',   label:'90° V6 Split-Pin (30° split, Even-Fire)', throws:[0,120,240], firing:[0,120,240,360,480,600], split:true, defaultSplit:30, balance:'Even 120° firing on 90° V-block' },
+    { id:'shared120', label:'Shared-Pin 120° (3 Wide Throws)', throws:[0,120,240], firing:[0,90,240,330,480,570], split:false, balance:'Classic odd-fire / 120° V6 shared crankpins' }
+  ]},
+  'V8':  { name:'V8', cylinders:8, isV:true, defaultBank:90, variants:[
+    { id:'cross90', label:'90° Crossplane (0°, 90°, 270°, 180°)', throws:[0,90,270,180], firing:[0,90,180,270,360,450,540,630], split:false, balance:'Zero 1st & 2nd forces; primary couple cancelled by heavy CW' },
+    { id:'flat180', label:'180° Flatplane (0°, 180°, 180°, 0°)', throws:[0,180,180,0], firing:[0,90,180,270,360,450,540,630], split:false, balance:'Low inertia; 2nd-order horizontal shaking force present' }
+  ]},
+  'V10': { name:'V10', cylinders:10, isV:true, defaultBank:90, variants:[
+    { id:'split18',  label:'90° V10 Split-Pin (18° split, Even-Fire)', throws:[0,144,288,72,216], firing:[0,72,144,216,288,360,432,504,576,648], split:true, defaultSplit:18, balance:'Even 72° firing; zero primary & secondary forces' },
+    { id:'shared72', label:'72° V10 Shared-Pin (5 Wide Throws)', throws:[0,144,288,72,216], firing:[0,72,144,216,288,360,432,504,576,648], split:false, balance:'72° V-bank even-fire shared crankpins' }
+  ]}
+};
+
+// utsMPa (Sut) added 2026-12-10 for the true Modified Goodman fatigue check in computeLiveAndPeakFEA.
+// Every utsMPa below carries its published source + grade in the comment on its line (VERIFIED = two
+// independent sources agree; SINGLE-SOURCE = one source). Sut is CONDITION-DEPENDENT for the steels:
+// the value must match the heat-treatment condition the file's yieldMPa implies. A null utsMPa means
+// "no published Sut found" and makes fatigueSF null (never silently Soderberg).
+const MATERIALS = {
+  // utsMPa 1000 = Sut, Q&T tempered 650 C typical (MechDatum 4340 table: 1000 MPa; steelstandart.com 4340: 965 MPa, same condition) - VERIFIED for this condition. CONDITION WARNING: file yield 860 also matches normalized 4340 (Sut ~1280); Sut is condition-dependent, confirm vs mill cert.
+  steel4340: { name:'4340 Forged Steel',    density:7850, E_GPa:205, G_GPa:80.0, yieldMPa:860, enduranceMPa:460, utsMPa:1000, k_WmK:44.5, cp_JkgK:475, cte_e6:12.3, color:0xb8c4d4, metalness:0.86, roughness:0.24 },
+  // utsMPa 1150 = Sut, condition W (FabDigit EN40B: yield 960 / tensile 1150) - SINGLE-SOURCE. WARNING: file yieldMPa 980 contradicts the commonly quoted condition-T values (yield 745, UTS 930; Parkside/machinistcentral: UTS 850-1000, yield 650-800); W is the lowest published condition whose yield does not contradict the file's 980. File EN40B yield itself needs review.
+  en40b:     { name:'EN40B Nitrided Steel', density:7840, E_GPa:210, G_GPa:81.5, yieldMPa:980, enduranceMPa:540, utsMPa:1150, k_WmK:42.0, cp_JkgK:465, cte_e6:11.8, color:0xa9b6c7, metalness:0.90, roughness:0.19 },
+  // utsMPa 700 = Sut, EN 1563 minimum Rm for EN-GJS-700-2 / GGG70 (EngMats: Rm 700-800; MatGrades/EN 1563: min 700) - VERIFIED (standard minimum; conservative for Goodman).
+  iron:      { name:'GGG70 Ductile Iron',   density:7100, E_GPa:170, G_GPa:66.0, yieldMPa:450, enduranceMPa:260, utsMPa:700, k_WmK:36.0, cp_JkgK:515, cte_e6:11.5, color:0x7a828c, metalness:0.70, roughness:0.42 },
+  // utsMPa 950 = Sut, Ti-6Al-4V mill-annealed typical (MatWeb AMS 4928/4911: 950; FabDigit Grade 5 annealed: 950; EngMats: 930-1100) - VERIFIED. File yield 880 matches annealed yield 880.
+  ti:        { name:'Ti-6Al-4V Titanium',   density:4430, E_GPa:114, G_GPa:44.0, yieldMPa:880, enduranceMPa:510, utsMPa:950, k_WmK:6.7,  cp_JkgK:526, cte_e6:8.6,  color:0xc2bcb0, metalness:0.84, roughness:0.28 },
+  // utsMPa 572 = Sut, 7075-T6 Aluminum Association typical (MatWeb/AA: 572; Anchor Harvey AA datasheet: 572) - VERIFIED. File yield 503 matches AA typical yield 503.
+  al:        { name:'7075-T6 Aluminum',     density:2810, E_GPa:71.7,G_GPa:26.9, yieldMPa:503, enduranceMPa:159, utsMPa:572, k_WmK:130.0,cp_JkgK:960, cte_e6:23.6, color:0xdbe4ee, metalness:0.88, roughness:0.20 }
+};
+
+const BLOCK_MATERIALS = {
+  iron:     { name:'Cast Iron',      cte_e6:11.5 },
+  aluminum: { name:'Aluminum Alloy', cte_e6:23.0 },
+  steel:    { name:'Billet Steel',   cte_e6:12.0 }
+};
+
+const OIL_GRADES = {
+  '0W-20': { mu40: 0.036, mu100: 0.0072 },
+  '5W-30': { mu40: 0.055, mu100: 0.0098 },
+  '10W-40':{ mu40: 0.082, mu100: 0.0130 },
+  '15W-40':{ mu40: 0.105, mu100: 0.0145 }
+};
+
+const PRESETS = {
+  single250: { layout:'1',  variant:'std',      vBankAngle:0,  stroke:62,   boreDia:72,   rodLen:112, pistonMass:240, rodMass:320, mainDia:32, mainWidth:18, rodDia:28, rodWidth:18, vRodGap:1.5, webThick:14, webWidth:54, pinMargin:6,  cwMode:'full', cwStyle:'fullcircle', cwRadius:52, cwArc:145, cwThickScale:1.05, snoutLen:42, snoutDia:22, flangeDia:54,  flangeThick:10, rearSealLen:14, fuelMode:'gasoline', rc:11.0, boostBar:1.0, opRpm:7000, flywheelI:0.035, blockMaterial:'aluminum', oilGrade:'10W-40' },
+  i2_270:    { layout:'I2', variant:'270',      vBankAngle:0,  stroke:68.6, boreDia:80,   rodLen:120, pistonMass:290, rodMass:390, mainDia:38, mainWidth:20, rodDia:34, rodWidth:19, vRodGap:1.5, webThick:13, webWidth:58, pinMargin:6,  cwMode:'full', cwStyle:'fan',        cwRadius:58, cwArc:128, cwThickScale:1.0,  snoutLen:44, snoutDia:26, flangeDia:68,  flangeThick:12, rearSealLen:16, fuelMode:'gasoline', rc:11.5, boostBar:1.0, opRpm:6500, flywheelI:0.055, blockMaterial:'aluminum', oilGrade:'10W-40' },
+  v2_1200:   { layout:'V2', variant:'shared',   vBankAngle:45, stroke:96,   boreDia:89,   rodLen:175, pistonMass:460, rodMass:640, mainDia:46, mainWidth:24, rodDia:42, rodWidth:20, vRodGap:2.0, webThick:18, webWidth:72, pinMargin:7,  cwMode:'full', cwStyle:'fullcircle', cwRadius:78, cwArc:155, cwThickScale:1.1,  snoutLen:50, snoutDia:30, flangeDia:78,  flangeThick:14, rearSealLen:18, fuelMode:'gasoline', rc:10.0, boostBar:1.0, opRpm:4500, flywheelI:0.120, blockMaterial:'aluminum', oilGrade:'15W-40' },
+  i3_1000:   { layout:'I3', variant:'120',      vBankAngle:0,  stroke:82,   boreDia:71.9, rodLen:137, pistonMass:270, rodMass:410, mainDia:48, mainWidth:21, rodDia:42, rodWidth:20, vRodGap:1.5, webThick:14, webWidth:64, pinMargin:6,  cwMode:'full', cwStyle:'fan',        cwRadius:68, cwArc:120, cwThickScale:1.0,  snoutLen:46, snoutDia:28, flangeDia:80,  flangeThick:13, rearSealLen:18, fuelMode:'gasoline', rc:10.0, boostBar:1.8, opRpm:5000, flywheelI:0.095, blockMaterial:'iron',     oilGrade:'5W-30' },
+  i4_1kd:    { layout:'I4', variant:'flat',     vBankAngle:0,  stroke:103.8,boreDia:96,   rodLen:168, pistonMass:890, rodMass:1050,mainDia:70, mainWidth:28, rodDia:59, rodWidth:26, vRodGap:2.0, webThick:19, webWidth:92, pinMargin:9,  cwMode:'full', cwStyle:'fullcircle', cwRadius:88, cwArc:132, cwThickScale:1.05, snoutLen:62, snoutDia:40, flangeDia:112, flangeThick:18, rearSealLen:24, fuelMode:'diesel',   rc:17.9, boostBar:2.2, opRpm:3400, flywheelI:0.280, blockMaterial:'iron',     oilGrade:'15W-40' },
+  i4_k20:    { layout:'I4', variant:'flat',     vBankAngle:0,  stroke:86,   boreDia:86,   rodLen:139, pistonMass:390, rodMass:540, mainDia:55, mainWidth:22, rodDia:48, rodWidth:21, vRodGap:1.5, webThick:15, webWidth:70, pinMargin:6.5,cwMode:'full', cwStyle:'knife',      cwRadius:74, cwArc:118, cwThickScale:1.0,  snoutLen:50, snoutDia:32, flangeDia:88,  flangeThick:14, rearSealLen:20, fuelMode:'gasoline', rc:11.5, boostBar:1.0, opRpm:7800, flywheelI:0.105, blockMaterial:'aluminum', oilGrade:'5W-30' },
+  v4_1100:   { layout:'V4', variant:'shared180',vBankAngle:65, stroke:52.3, boreDia:81,   rodLen:106, pistonMass:245, rodMass:340, mainDia:42, mainWidth:18, rodDia:36, rodWidth:16, vRodGap:1.5, webThick:12, webWidth:54, pinMargin:5.5,cwMode:'full', cwStyle:'knife',      cwRadius:56, cwArc:125, cwThickScale:1.0,  snoutLen:38, snoutDia:26, flangeDia:68,  flangeThick:11, rearSealLen:14, fuelMode:'gasoline', rc:13.6, boostBar:1.0, opRpm:11000,flywheelI:0.045, blockMaterial:'aluminum', oilGrade:'10W-40' },
+  i5_25t:    { layout:'I5', variant:'72',       vBankAngle:0,  stroke:92.8, boreDia:82.5, rodLen:144, pistonMass:410, rodMass:580, mainDia:54, mainWidth:22, rodDia:48, rodWidth:21, vRodGap:1.5, webThick:15, webWidth:72, pinMargin:6.5,cwMode:'full', cwStyle:'fan',        cwRadius:76, cwArc:122, cwThickScale:1.0,  snoutLen:50, snoutDia:32, flangeDia:90,  flangeThick:15, rearSealLen:20, fuelMode:'gasoline', rc:10.0, boostBar:2.1, opRpm:6000, flywheelI:0.155, blockMaterial:'aluminum', oilGrade:'5W-30' },
+  i6_2jz:    { layout:'I6', variant:'120sym',   vBankAngle:0,  stroke:86,   boreDia:86,   rodLen:142, pistonMass:460, rodMass:640, mainDia:62, mainWidth:24, rodDia:52, rodWidth:23, vRodGap:1.5, webThick:15.5,webWidth:78,pinMargin:7,  cwMode:'full', cwStyle:'fan',        cwRadius:78, cwArc:122, cwThickScale:1.0,  snoutLen:56, snoutDia:36, flangeDia:96,  flangeThick:16, rearSealLen:22, fuelMode:'gasoline', rc:8.5,  boostBar:2.2, opRpm:6500, flywheelI:0.185, blockMaterial:'iron',     oilGrade:'10W-40' },
+  v6_35:     { layout:'V6', variant:'split60',  vBankAngle:60, splitAngle:60, stroke:83, boreDia:94, rodLen:149, pistonMass:440, rodMass:590, mainDia:60, mainWidth:24, rodDia:50, rodWidth:21, vRodGap:1.5, webThick:15, webWidth:76, pinMargin:7, cwMode:'full', cwStyle:'fan', cwRadius:78, cwArc:124, cwThickScale:1.05, snoutLen:52, snoutDia:34, flangeDia:94, flangeThick:15, rearSealLen:20, fuelMode:'gasoline', rc:10.8, boostBar:1.0, opRpm:6000, flywheelI:0.160, blockMaterial:'aluminum', oilGrade:'5W-30' },
+  v8_ls:     { layout:'V8', variant:'cross90',  vBankAngle:90, stroke:92,   boreDia:103.2,rodLen:155, pistonMass:540, rodMass:650, mainDia:65, mainWidth:25, rodDia:53.3,rodWidth:24,vRodGap:2.0, webThick:16.5,webWidth:84,pinMargin:7.5,cwMode:'full', cwStyle:'fullcircle', cwRadius:88, cwArc:142, cwThickScale:1.15, snoutLen:58, snoutDia:38, flangeDia:106, flangeThick:16, rearSealLen:24, fuelMode:'gasoline', rc:10.7, boostBar:1.0, opRpm:6000, flywheelI:0.210, blockMaterial:'aluminum', oilGrade:'5W-30' },
+  v8_flat:   { layout:'V8', variant:'flat180',  vBankAngle:90, stroke:81,   boreDia:94,   rodLen:142, pistonMass:380, rodMass:520, mainDia:56, mainWidth:21, rodDia:48, rodWidth:20, vRodGap:1.5, webThick:14, webWidth:70, pinMargin:6,  cwMode:'full', cwStyle:'knife',      cwRadius:72, cwArc:114, cwThickScale:0.95, snoutLen:48, snoutDia:32, flangeDia:90,  flangeThick:14, rearSealLen:18, fuelMode:'gasoline', rc:12.5, boostBar:1.0, opRpm:8500, flywheelI:0.095, blockMaterial:'aluminum', oilGrade:'10W-40' },
+  v10_52:    { layout:'V10',variant:'split18',  vBankAngle:90, splitAngle:18, stroke:92.8,boreDia:84.5,rodLen:154, pistonMass:380, rodMass:530, mainDia:60, mainWidth:22, rodDia:50, rodWidth:19, vRodGap:1.5, webThick:14.5,webWidth:76,pinMargin:6.5,cwMode:'full', cwStyle:'knife', cwRadius:80, cwArc:122, cwThickScale:1.0, snoutLen:54, snoutDia:34, flangeDia:96, flangeThick:15, rearSealLen:20, fuelMode:'gasoline', rc:12.7, boostBar:1.0, opRpm:8200, flywheelI:0.135, blockMaterial:'aluminum', oilGrade:'5W-30' }
+};
+
+function createDefaultConfig() {
+  return {
+    layout: 'I4', variant: 'flat', vBankAngle: 90, splitAngle: 30, customAnglesStr: '',
+    stroke: 90, mainDia: 58, mainWidth: 26, rodDia: 50, rodWidth: 24, vRodGap: 2.0,
+    hollowPct: 0, coldClearance: 0.045, webThick: 16, webWidth: 74, pinMargin: 7,
+    bevel: 2.2, showOil: true,
+    cwMode: 'full', cwStyle: 'fan', cwRadius: 78, cwArc: 120, cwThickScale: 1.0, cwPhase: 0,
+    snoutLen: 55, snoutDia: 34, snoutKeyway: 1, flangeDia: 96, flangeThick: 16, rearSealLen: 22, flangeBolts: 6,
+    material: 'steel4340',
+    boreDia: 86, rodLen: 150, pistonMass: 420, rodMass: 580, rodRotPct: 68, balanceFactor: 50,
+    flywheelI: 0.140, damperI: 0.0045, damperZeta: 0.18,
+    fuelMode: 'gasoline', rc: 10.5, boostBar: 1.0,
+    opRpm: 4500, oilTemp: 95, ambientTemp: 20, oilGrade: '5W-30', blockMaterial: 'iron',
+    originMode: 'center'
+  };
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function oilViscosityPaS(tempC, grade = '5W-30') {
+  const g = OIL_GRADES[grade] || OIL_GRADES['5W-30'];
+  const T1 = 313.15, T2 = 373.15;
+  const B = Math.log(g.mu40 / g.mu100) / (1 / T1 - 1 / T2);
+  const A = g.mu100 * Math.exp(-B / T2);
+  const TK = Math.max(260, tempC + 273.15);
+  return A * Math.exp(B / TK);
+}
+
+// --- INLINED MODULE: crank_geometry.js ---
+/**
+ * crank_geometry.js — Headless Parametric Crankshaft Stations, 2D Profiles & CAD Script Generators
+ * Pure ES Module (Zero DOM / Zero Three.js dependencies)
+ */
+
+function generateWebPoints(R, mainDia, rodDia, hasCW, cwRadius, cwArcDeg, webWidth, pinMargin, cwStyle, cwPhaseDeg, segs = 24) {
+  const rTop = rodDia * 0.5 + pinMargin;
+  const rMid = mainDia * 0.5 + Math.max(4.5, pinMargin * 0.78);
+  const pts = [];
+
+  if (!hasCW || cwRadius <= rMid + 2.0) {
+    if (R <= Math.abs(rMid - rTop) + 1.0) {
+      const rr = Math.max(rMid, rTop) + R * 0.5;
+      const N = segs * 2;
+      for (let i = 0; i < N; i++) {
+        const a = (2 * Math.PI * i) / N;
+        pts.push([rr * Math.cos(a), R * 0.5 + rr * Math.sin(a)]);
+      }
+    } else {
+      const sinA = clamp((rMid - rTop) / R, -0.92, 0.92);
+      const alpha = Math.asin(sinA);
+      for (let i = 0; i <= segs; i++) {
+        const a = alpha + ((Math.PI - 2 * alpha) * i) / segs;
+        pts.push([rTop * Math.cos(a), R + rTop * Math.sin(a)]);
+      }
+      for (let i = 0; i <= segs; i++) {
+        const a = (Math.PI - alpha) + ((Math.PI + 2 * alpha) * i) / segs;
+        pts.push([rMid * Math.cos(a), rMid * Math.sin(a)]);
+      }
+    }
+    return pts;
+  }
+
+  let effCwArc = cwArcDeg;
+  let effCwR = Math.max(cwRadius, rMid + 4.0);
+  if (cwStyle === 'fullcircle') effCwArc = Math.max(effCwArc, 152);
+  else if (cwStyle === 'compact') { effCwArc = Math.min(effCwArc, 95); effCwR = Math.max(rMid + 4.0, effCwR * 0.92); }
+
+  const halfArc = (clamp(effCwArc, 36, 170) * Math.PI) / 360;
+  const phaseRad = (cwPhaseDeg * Math.PI) / 180;
+
+  for (let i = 0; i <= segs; i++) {
+    const a = (Math.PI * i) / segs;
+    pts.push([rTop * Math.cos(a), R + rTop * Math.sin(a)]);
+  }
+
+  const aStart = 1.5 * Math.PI - halfArc + phaseRad;
+  const aEnd   = 1.5 * Math.PI + halfArc + phaseRad;
+  const lx = effCwR * Math.cos(aStart), ly = effCwR * Math.sin(aStart);
+  const rx = effCwR * Math.cos(aEnd),   ry = effCwR * Math.sin(aEnd);
+
+  const waistHalf = Math.max(rMid + 1.2, webWidth * 0.5);
+  const ctrlLx = -Math.max(waistHalf, Math.min(rTop, Math.abs(lx)) * 0.9);
+  const ctrlLy = Math.min(R * 0.35, Math.max(ly + 5.0, 0.0));
+  const ctrlRx =  Math.max(waistHalf, Math.min(rTop, Math.abs(rx)) * 0.9);
+  const ctrlRy = Math.min(R * 0.35, Math.max(ry + 5.0, 0.0));
+
+  const curveSteps = Math.max(6, Math.floor(segs / 2));
+  for (let i = 1; i < curveSteps; i++) {
+    const t = i / curveSteps, mt = 1 - t;
+    pts.push([
+      mt * mt * (-rTop) + 2 * mt * t * ctrlLx + t * t * lx,
+      mt * mt * R       + 2 * mt * t * ctrlLy + t * t * ly
+    ]);
+  }
+  for (let i = 0; i <= segs; i++) {
+    const a = aStart + ((aEnd - aStart) * i) / segs;
+    pts.push([effCwR * Math.cos(a), effCwR * Math.sin(a)]);
+  }
+  for (let i = 1; i < curveSteps; i++) {
+    const t = i / curveSteps, mt = 1 - t;
+    pts.push([
+      mt * mt * rx + 2 * mt * t * ctrlRx + t * t * rTop,
+      mt * mt * ry + 2 * mt * t * ctrlRy + t * t * R
+    ]);
+  }
+  return pts;
+}
+
+function generateSplitBridgePoints(R, angleARad, angleBRad, rodDia, mainDia, pinMargin, segs = 24) {
+  const rPin = rodDia * 0.5 + pinMargin * 0.85;
+  const rMain = mainDia * 0.42;
+  const samples = [];
+  const ax = R * Math.sin(angleARad), ay = R * Math.cos(angleARad);
+  const bx = R * Math.sin(angleBRad), by = R * Math.cos(angleBRad);
+  for (let i = 0; i < segs; i++) {
+    const a = (2 * Math.PI * i) / segs;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    samples.push([ax + rPin * ca, ay + rPin * sa]);
+    samples.push([bx + rPin * ca, by + rPin * sa]);
+    samples.push([rMain * ca, rMain * sa]);
+  }
+  samples.sort((p, q) => (p[0] === q[0] ? p[1] - q[1] : p[0] - q[0]));
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const p of samples) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  for (let i = samples.length - 1; i >= 0; i--) {
+    const p = samples[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  upper.pop(); lower.pop();
+  return lower.concat(upper);
+}
+
+function webHasCounterweight(throwIdx, side, totalThrows, mode) {
+  if (mode === 'none') return false;
+  if (mode === 'full') return true;
+  if (mode === 'outer') return (throwIdx === 0 && side === 0) || (throwIdx === totalThrows - 1 && side === 1);
+  if (totalThrows <= 2) return true;
+  if (totalThrows === 3) return (throwIdx === 0 && side === 0) || (throwIdx === 2 && side === 1) || (throwIdx === 1);
+  if (totalThrows === 4) {
+    return (throwIdx === 0 && side === 0) || (throwIdx === 1 && side === 1) ||
+           (throwIdx === 2 && side === 0) || (throwIdx === 3 && side === 1);
+  }
+  return (throwIdx === 0 && side === 0) || (throwIdx === totalThrows - 1 && side === 1) ||
+         (throwIdx % 2 === 0 && side === 1) || (throwIdx % 2 === 1 && side === 0);
+}
+
+function buildCrankStations(cfg) {
+  const layoutDef = LAYOUTS[cfg.layout] || LAYOUTS['I4'];
+  const variantDef = layoutDef.variants.find(v => v.id === cfg.variant) || layoutDef.variants[0];
+
+  let baseThrows = [...variantDef.throws];
+  if (cfg.customAnglesStr && cfg.customAnglesStr.trim().length > 0) {
+    const parsed = cfg.customAnglesStr.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
+    if (parsed.length >= 1 && parsed.length <= 12) baseThrows = parsed;
+  }
+
+  const isSplit = Boolean(variantDef.split);
+  const isVShared = layoutDef.isV && !isSplit;
+  const numThrows = baseThrows.length;
+  const R = cfg.stroke * 0.5;
+  const R_m = R * 1e-3;
+  const L_rod_m = Math.max(R_m * 2.1, cfg.rodLen * 1e-3);
+  const lambda = R_m / L_rod_m;
+  const splitWebThick = Math.max(7, cfg.webThick * 0.68);
+  const effRodWidth = isVShared ? (cfg.rodWidth * 2 + cfg.vRodGap) : cfg.rodWidth;
+
+  let z = 0;
+  const frontSnout = { z0: z, z1: z + cfg.snoutLen, len: cfg.snoutLen, dia: cfg.snoutDia };
+  z += cfg.snoutLen;
+
+  const shoulderLen = Math.max(8, cfg.mainWidth * 0.35);
+  const shoulderDia = Math.max(cfg.snoutDia + 6, cfg.mainDia * 0.88);
+  const frontShoulder = { z0: z, z1: z + shoulderLen, len: shoulderLen, dia: shoulderDia };
+  z += shoulderLen;
+
+  const mains = [], throws = [], webs = [], splitBridges = [], cylinders = [];
+  const halfV = layoutDef.isV ? cfg.vBankAngle * 0.5 : 0;
+
+  for (let i = 0; i < numThrows; i++) {
+    mains.push({ index: i, z0: z, z1: z + cfg.mainWidth, zCenter: z + cfg.mainWidth * 0.5, width: cfg.mainWidth, dia: cfg.mainDia });
+    z += cfg.mainWidth;
+
+    const angA = baseThrows[i];
+    const angB = isSplit ? (angA + cfg.splitAngle) : angA;
+
+    const cwL = webHasCounterweight(i, 0, numThrows, cfg.cwMode);
+    const wThickL = cwL ? cfg.webThick * cfg.cwThickScale : cfg.webThick;
+    webs.push({ throwIndex: i, side: 0, z0: z, z1: z + wThickL, zCenter: z + wThickL * 0.5, thick: wThickL, angleDeg: angA, hasCW: cwL });
+    z += wThickL;
+
+    if (!isSplit) {
+      const tObj = {
+        index: i, sub: 0, isShared: isVShared,
+        z0: z, z1: z + effRodWidth, zCenter: z + effRodWidth * 0.5,
+        width: effRodWidth, dia: cfg.rodDia, angleDeg: angA, rods: isVShared ? 2 : 1
+      };
+      throws.push(tObj);
+      if (isVShared) {
+        const rodOff = (cfg.rodWidth + cfg.vRodGap) * 0.5;
+        cylinders.push({ cylIndex: cylinders.length, throwIdx: i, zCenter: tObj.zCenter - rodOff, pinAngleDeg: angA, bankAngleDeg: -halfV });
+        cylinders.push({ cylIndex: cylinders.length, throwIdx: i, zCenter: tObj.zCenter + rodOff, pinAngleDeg: angA, bankAngleDeg: +halfV });
+      } else {
+        cylinders.push({ cylIndex: cylinders.length, throwIdx: i, zCenter: tObj.zCenter, pinAngleDeg: angA, bankAngleDeg: 0 });
+      }
+      z += effRodWidth;
+    } else {
+      const tA = { index: i, sub: 0, isShared: false, z0: z, z1: z + cfg.rodWidth, zCenter: z + cfg.rodWidth * 0.5, width: cfg.rodWidth, dia: cfg.rodDia, angleDeg: angA, rods: 1 };
+      throws.push(tA);
+      cylinders.push({ cylIndex: cylinders.length, throwIdx: i, zCenter: tA.zCenter, pinAngleDeg: angA, bankAngleDeg: -halfV });
+      z += cfg.rodWidth;
+
+      splitBridges.push({ throwIndex: i, z0: z, z1: z + splitWebThick, zCenter: z + splitWebThick * 0.5, thick: splitWebThick, angleADeg: angA, angleBDeg: angB });
+      z += splitWebThick;
+
+      const tB = { index: i, sub: 1, isShared: false, z0: z, z1: z + cfg.rodWidth, zCenter: z + cfg.rodWidth * 0.5, width: cfg.rodWidth, dia: cfg.rodDia, angleDeg: angB, rods: 1 };
+      throws.push(tB);
+      cylinders.push({ cylIndex: cylinders.length, throwIdx: i, zCenter: tB.zCenter, pinAngleDeg: angB, bankAngleDeg: +halfV });
+      z += cfg.rodWidth;
+    }
+
+    const cwR = webHasCounterweight(i, 1, numThrows, cfg.cwMode);
+    const wThickR = cwR ? cfg.webThick * cfg.cwThickScale : cfg.webThick;
+    webs.push({ throwIndex: i, side: 1, z0: z, z1: z + wThickR, zCenter: z + wThickR * 0.5, thick: wThickR, angleDeg: angB, hasCW: cwR });
+    z += wThickR;
+  }
+
+  mains.push({ index: numThrows, z0: z, z1: z + cfg.mainWidth, zCenter: z + cfg.mainWidth * 0.5, width: cfg.mainWidth, dia: cfg.mainDia });
+  z += cfg.mainWidth;
+
+  const rearSealDia = Math.max(cfg.mainDia * 1.12, cfg.mainDia + 8);
+  const rearSeal = { z0: z, z1: z + cfg.rearSealLen, len: cfg.rearSealLen, dia: rearSealDia };
+  z += cfg.rearSealLen;
+
+  const rearFlange = { z0: z, z1: z + cfg.flangeThick, len: cfg.flangeThick, dia: cfg.flangeDia };
+  z += cfg.flangeThick;
+
+  const totalLength = z;
+  let zOffset = 0;
+  if (cfg.originMode === 'center') zOffset = -totalLength * 0.5;
+  else if (cfg.originMode === 'main1') zOffset = -mains[0].zCenter;
+  else if (cfg.originMode === 'rear') zOffset = -totalLength;
+
+  const shiftZ = (o) => { o.z0 += zOffset; o.z1 += zOffset; if (o.zCenter !== undefined) o.zCenter += zOffset; };
+  shiftZ(frontSnout); shiftZ(frontShoulder); shiftZ(rearSeal); shiftZ(rearFlange);
+  mains.forEach(shiftZ); throws.forEach(shiftZ); webs.forEach(shiftZ); splitBridges.forEach(shiftZ);
+  cylinders.forEach(c => { c.zCenter += zOffset; });
+
+  const firingOffsets = variantDef.firing && variantDef.firing.length === cylinders.length
+    ? [...variantDef.firing]
+    : cylinders.map((_, idx) => (idx * 720) / Math.max(1, cylinders.length));
+
+  return {
+    layout: cfg.layout, layoutName: layoutDef.name, variant: variantDef.id, variantLabel: variantDef.label,
+    balanceNote: variantDef.balance, isV: layoutDef.isV, isSplit, isVShared,
+    numThrows, baseThrows, firingOffsets, R, R_m, L_rod_m, lambda, effRodWidth,
+    totalLength, cylPitch: mains[1].zCenter - mains[0].zCenter,
+    zGeoMid: (frontSnout.z0 + rearFlange.z1) * 0.5,
+    frontSnout, frontShoulder, mains, throws, webs, splitBridges, cylinders, rearSeal, rearFlange
+  };
+}
+
+function generateCadQueryScript(cfg, geom, slug = 'crankshaft') {
+  const webEntries = geom.webs.map(w => {
+    const pts = generateWebPoints(geom.R, cfg.mainDia, cfg.rodDia, w.hasCW, cfg.cwRadius, cfg.cwArc, cfg.webWidth, cfg.pinMargin, cfg.cwStyle, cfg.cwPhase, 20);
+    return `    {"z0": ${w.z0.toFixed(3)}, "thick": ${w.thick.toFixed(3)}, "angle": ${w.angleDeg.toFixed(3)}, "pts": [${pts.map(p => `(${p[0].toFixed(3)}, ${p[1].toFixed(3)})`).join(', ')}]},`;
+  }).join('\n');
+  const bridgeEntries = geom.splitBridges.map(sb => {
+    const pts = generateSplitBridgePoints(geom.R, (sb.angleADeg*Math.PI)/180, (sb.angleBDeg*Math.PI)/180, cfg.rodDia, cfg.mainDia, cfg.pinMargin, 18);
+    return `    {"z0": ${sb.z0.toFixed(3)}, "thick": ${sb.thick.toFixed(3)}, "pts": [${pts.map(p => `(${p[0].toFixed(3)}, ${p[1].toFixed(3)})`).join(', ')}]},`;
+  }).join('\n');
+
+  return `"""
+True B-Rep Parametric Crankshaft CAD Generator (CadQuery -> ISO 10303-21 .STEP)
+Layout: ${geom.layoutName} (${geom.variantLabel}) | Length: ${geom.totalLength.toFixed(2)} mm
+Install: pip install cadquery
+"""
+import math
+import cadquery as cq
+
+CRANK_R = ${geom.R.toFixed(4)}
+HOLLOW_PIN_DIA = ${(cfg.rodDia * (cfg.hollowPct / 100)).toFixed(3)}
+FLANGE_BOLTS = ${cfg.flangeBolts}
+
+def cyl_z(z0, length, dia, cx=0.0, cy=0.0):
+    return cq.Workplane("XY").workplane(offset=z0).center(cx, cy).circle(dia / 2.0).extrude(length)
+
+solid = cyl_z(${geom.frontSnout.z0.toFixed(3)}, ${geom.frontSnout.len.toFixed(3)}, ${geom.frontSnout.dia.toFixed(3)})
+solid = solid.union(cyl_z(${geom.frontShoulder.z0.toFixed(3)}, ${geom.frontShoulder.len.toFixed(3)}, ${geom.frontShoulder.dia.toFixed(3)}))
+
+for z0, w, d in [
+${geom.mains.map(m => `    (${m.z0.toFixed(3)}, ${m.width.toFixed(3)}, ${m.dia.toFixed(3)}),`).join('\n')}
+]:
+    solid = solid.union(cyl_z(z0, w, d))
+
+for z0, w, d, ang in [
+${geom.throws.map(t => `    (${t.z0.toFixed(3)}, ${t.width.toFixed(3)}, ${t.dia.toFixed(3)}, ${t.angleDeg.toFixed(3)}),`).join('\n')}
+]:
+    rad = math.radians(ang)
+    px, py = CRANK_R * math.sin(rad), CRANK_R * math.cos(rad)
+    pin = cyl_z(z0, w, d, px, py)
+    if HOLLOW_PIN_DIA > 2.0:
+        pin = pin.cut(cyl_z(z0 - 1.0, w + 2.0, HOLLOW_PIN_DIA, px, py))
+    solid = solid.union(pin)
+
+for wb in [
+${webEntries}
+]:
+    w_solid = cq.Workplane("XY").workplane(offset=wb["z0"]).polyline(wb["pts"]).close().extrude(wb["thick"]).rotate((0,0,0), (0,0,1), -wb["angle"])
+    solid = solid.union(w_solid)
+
+for br in [
+${bridgeEntries}
+]:
+    solid = solid.union(cq.Workplane("XY").workplane(offset=br["z0"]).polyline(br["pts"]).close().extrude(br["thick"]))
+
+solid = solid.union(cyl_z(${geom.rearSeal.z0.toFixed(3)}, ${geom.rearSeal.len.toFixed(3)}, ${geom.rearSeal.dia.toFixed(3)}))
+flange = cyl_z(${geom.rearFlange.z0.toFixed(3)}, ${geom.rearFlange.len.toFixed(3)}, ${geom.rearFlange.dia.toFixed(3)})
+fl_r = ${(geom.rearFlange.dia * 0.5).toFixed(3)}
+pilot_r = min(fl_r * 0.28, ${(cfg.mainDia * 0.24).toFixed(3)}, 15.0)
+if pilot_r > 4.0:
+    flange = flange.cut(cyl_z(${(geom.rearFlange.z0 - 1).toFixed(3)}, ${(geom.rearFlange.len + 2).toFixed(3)}, pilot_r * 2.0))
+pcd_r = fl_r * 0.72
+bolt_d = max(6.4, min(15.0, fl_r * 0.17))
+for b in range(FLANGE_BOLTS):
+    a = 2.0 * math.pi * b / FLANGE_BOLTS
+    flange = flange.cut(cyl_z(${(geom.rearFlange.z0 - 1).toFixed(3)}, ${(geom.rearFlange.len + 2).toFixed(3)}, bolt_d, pcd_r * math.cos(a), pcd_r * math.sin(a)))
+solid = solid.union(flange)
+
+cq.exporters.export(solid, "${slug}.step")
+print("Exported ${slug}.step!")
+`;
+}
+
+function generateOpenSCADScript(cfg, geom) {
+  const parts = [`// Crankshaft Physics CAD — ${geom.layoutName} (${geom.totalLength.toFixed(1)} mm)`, `$fn = 48;`, `module cyl_z(z0,h,d,cx=0,cy=0){translate([cx,cy,z0])cylinder(h=h,d=d);}`, `union(){`];
+  parts.push(`  cyl_z(${geom.frontSnout.z0.toFixed(3)},${geom.frontSnout.len.toFixed(3)},${geom.frontSnout.dia.toFixed(3)});`);
+  parts.push(`  cyl_z(${geom.frontShoulder.z0.toFixed(3)},${geom.frontShoulder.len.toFixed(3)},${geom.frontShoulder.dia.toFixed(3)});`);
+  geom.mains.forEach(m => parts.push(`  cyl_z(${m.z0.toFixed(3)},${m.width.toFixed(3)},${m.dia.toFixed(3)});`));
+  geom.throws.forEach(t => {
+    const rad = (t.angleDeg * Math.PI) / 180;
+    parts.push(`  cyl_z(${t.z0.toFixed(3)},${t.width.toFixed(3)},${t.dia.toFixed(3)},${(geom.R*Math.sin(rad)).toFixed(3)},${(geom.R*Math.cos(rad)).toFixed(3)});`);
+  });
+  geom.webs.forEach(w => {
+    const pts = generateWebPoints(geom.R, cfg.mainDia, cfg.rodDia, w.hasCW, cfg.cwRadius, cfg.cwArc, cfg.webWidth, cfg.pinMargin, cfg.cwStyle, cfg.cwPhase, 18);
+    parts.push(`  translate([0,0,${w.z0.toFixed(3)}]) rotate([0,0,${(-w.angleDeg).toFixed(2)}]) linear_extrude(height=${w.thick.toFixed(3)}) polygon(points=[${pts.map(p=>`[${p[0].toFixed(2)},${p[1].toFixed(2)}]`).join(',')}]);`);
+  });
+  geom.splitBridges.forEach(sb => {
+    const pts = generateSplitBridgePoints(geom.R, (sb.angleADeg*Math.PI)/180, (sb.angleBDeg*Math.PI)/180, cfg.rodDia, cfg.mainDia, cfg.pinMargin, 16);
+    parts.push(`  translate([0,0,${sb.z0.toFixed(3)}]) linear_extrude(height=${sb.thick.toFixed(3)}) polygon(points=[${pts.map(p=>`[${p[0].toFixed(2)},${p[1].toFixed(2)}]`).join(',')}]);`);
+  });
+  parts.push(`  cyl_z(${geom.rearSeal.z0.toFixed(3)},${geom.rearSeal.len.toFixed(3)},${geom.rearSeal.dia.toFixed(3)});`);
+  parts.push(`  cyl_z(${geom.rearFlange.z0.toFixed(3)},${geom.rearFlange.len.toFixed(3)},${geom.rearFlange.dia.toFixed(3)});`);
+  parts.push(`}`);
+  return parts.join('\n');
+}
+
+// --- INLINED MODULE: crank_mass_balance.js ---
+/**
+ * crank_mass_balance.js — Exact 3x3 Inertia Tensor, 2-Plane Dynamic Balance,
+ * 1st/2nd Order Shaking Forces, and Multi-Bay Dynamic Main Bearing Load Reactions
+ */
+
+function polygonMoments2D(pts) {
+  let area2 = 0, cxN = 0, cyN = 0, ixxN = 0, iyyN = 0, ixyN = 0;
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[(i + 1) % n];
+    const c = x0 * y1 - x1 * y0;
+    area2 += c;
+    cxN += (x0 + x1) * c;
+    cyN += (y0 + y1) * c;
+    ixxN += (y0 * y0 + y0 * y1 + y1 * y1) * c;
+    iyyN += (x0 * x0 + x0 * x1 + x1 * x1) * c;
+    ixyN += (x0 * y1 + 2 * x0 * y0 + 2 * x1 * y1 + x1 * y0) * c;
+  }
+  const sign = area2 >= 0 ? 1 : -1;
+  const area = Math.abs(0.5 * area2);
+  const cx = area > 1e-6 ? cxN / (6 * area * sign) : 0;
+  const cy = area > 1e-6 ? cyN / (6 * area * sign) : 0;
+  return { area, cx, cy, ixxA: Math.abs(ixxN / 12), iyyA: Math.abs(iyyN / 12), pxyA: (ixyN / 24) * sign };
+}
+
+function computeMassAndBalance(cfg, geom) {
+  const mat = MATERIALS[cfg.material] || MATERIALS.steel4340;
+  const rho = mat.density * 1e-6; // g/mm³
+  const hollowDia = cfg.rodDia * (cfg.hollowPct / 100);
+  const R = geom.R, R_m = geom.R_m, lam = geom.lambda;
+
+  let massG = 0, mx = 0, my = 0, mz = 0;
+  let Ixx0 = 0, Iyy0 = 0, Izz0 = 0, Ixy0 = 0, Ixz0 = 0, Iyz0 = 0;
+
+  // Per-throw mass/inertia & per-bay centrifugal unbalance for live main bearing reaction loads
+  const throwBareIzzGmm2 = new Array(geom.numThrows).fill(0);
+  const throwMassG       = new Array(geom.numThrows).fill(0);
+  const mainMassG        = new Array(geom.mains.length).fill(0);
+  let snoutMassG = 0, flangeMassG = 0;
+
+  // Each rotating sub-element inside bay i (between main[i] and main[i+1]) contributes centrifugal unbalance (mx_bay, my_bay, z)
+  const bayCentrifugal = Array.from({ length: geom.numThrows }, () => []);
+
+  function addCylTensor(dia, len, zc, cx = 0, cy = 0, innerDia = 0, sign = 1, bucket = null, bucketIdx = -1) {
+    const ro = dia * 0.5, ri = innerDia * 0.5;
+    const m = sign * Math.PI * (ro * ro - ri * ri) * len * rho;
+    massG += m; mx += m * cx; my += m * cy; mz += m * zc;
+
+    const ixx_c = m * (3 * (ro * ro + ri * ri) + len * len) / 12;
+    const izz_c = 0.5 * m * (ro * ro + ri * ri);
+    Ixx0 += ixx_c + m * (cy * cy + zc * zc);
+    Iyy0 += ixx_c + m * (cx * cx + zc * zc);
+    Izz0 += izz_c + m * (cx * cx + cy * cy);
+    Ixy0 += -m * cx * cy; Ixz0 += -m * cx * zc; Iyz0 += -m * cy * zc;
+
+    if (bucket === 'throw' && bucketIdx >= 0) {
+      throwBareIzzGmm2[bucketIdx] += izz_c + m * (cx * cx + cy * cy);
+      throwMassG[bucketIdx] += m;
+      if (Math.hypot(cx, cy) > 1e-4) bayCentrifugal[bucketIdx].push({ mKg: m * 1e-3, cxM: cx * 1e-3, cyM: cy * 1e-3, zMm: zc });
+    } else if (bucket === 'main' && bucketIdx >= 0) {
+      mainMassG[bucketIdx] += m;
+    } else if (bucket === 'snout') snoutMassG += m;
+    else if (bucket === 'flange') flangeMassG += m;
+  }
+
+  addCylTensor(geom.frontSnout.dia, geom.frontSnout.len, (geom.frontSnout.z0 + geom.frontSnout.z1) * 0.5, 0, 0, 0, 1, 'snout');
+  addCylTensor(geom.frontShoulder.dia, geom.frontShoulder.len, (geom.frontShoulder.z0 + geom.frontShoulder.z1) * 0.5, 0, 0, 0, 1, 'snout');
+  addCylTensor(geom.rearSeal.dia, geom.rearSeal.len, (geom.rearSeal.z0 + geom.rearSeal.z1) * 0.5, 0, 0, 0, 1, 'flange');
+
+  const flR = geom.rearFlange.dia * 0.5;
+  const pilotR = Math.min(flR * 0.28, cfg.mainDia * 0.24, 15);
+  const flZc = (geom.rearFlange.z0 + geom.rearFlange.z1) * 0.5;
+  addCylTensor(geom.rearFlange.dia, geom.rearFlange.len, flZc, 0, 0, pilotR > 4 ? pilotR * 2 : 0, 1, 'flange');
+  const boltPcdR = flR * 0.72, boltDia = clamp(flR * 0.17, 6.4, 15.0);
+  for (let b = 0; b < cfg.flangeBolts; b++) {
+    const a = (2 * Math.PI * b) / cfg.flangeBolts;
+    addCylTensor(boltDia, geom.rearFlange.len, flZc, boltPcdR * Math.cos(a), boltPcdR * Math.sin(a), 0, -1, 'flange');
+  }
+
+  for (const m of geom.mains) {
+    addCylTensor(m.dia, m.width, m.zCenter, 0, 0, 0, 1, 'main', m.index);
+    if (cfg.showOil) addCylTensor(4.0, m.dia, m.zCenter, 0, 0, 0, -1, 'main', m.index);
+  }
+  for (const t of geom.throws) {
+    const rad = (t.angleDeg * Math.PI) / 180;
+    const px = R * Math.sin(rad), py = R * Math.cos(rad);
+    addCylTensor(t.dia, t.width, t.zCenter, px, py, hollowDia, 1, 'throw', t.index);
+    if (cfg.showOil) {
+      const mainRef = geom.mains[t.index];
+      const gLen = Math.hypot(px, py, t.zCenter - mainRef.zCenter);
+      addCylTensor(4.2, gLen, 0.5 * (t.zCenter + mainRef.zCenter), px * 0.5, py * 0.5, 0, -1, 'throw', t.index);
+    }
+  }
+
+  for (const w of geom.webs) {
+    const pts = generateWebPoints(R, cfg.mainDia, cfg.rodDia, w.hasCW, cfg.cwRadius, cfg.cwArc, cfg.webWidth, cfg.pinMargin, cfg.cwStyle, cfg.cwPhase, 30);
+    const pm = polygonMoments2D(pts);
+    const m = pm.area * w.thick * rho;
+    const rad = (w.angleDeg * Math.PI) / 180;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const cxW = pm.cx * c + pm.cy * s;
+    const cyW = -pm.cx * s + pm.cy * c;
+    const zc = w.zCenter;
+
+    massG += m; mx += m * cxW; my += m * cyW; mz += m * zc;
+    const intXw2 = c * c * pm.iyyA + s * s * pm.ixxA + 2 * s * c * pm.pxyA;
+    const intYw2 = s * s * pm.iyyA + c * c * pm.ixxA - 2 * s * c * pm.pxyA;
+    const intXwYw = s * c * (pm.ixxA - pm.iyyA) + (c * c - s * s) * pm.pxyA;
+    const iz_term = m * (zc * zc + (w.thick * w.thick) / 12);
+
+    Ixx0 += rho * w.thick * intYw2 + iz_term;
+    Iyy0 += rho * w.thick * intXw2 + iz_term;
+    const izzW = rho * w.thick * (pm.ixxA + pm.iyyA);
+    Izz0 += izzW;
+    Ixy0 += -rho * w.thick * intXwYw;
+    Ixz0 += -m * cxW * zc;
+    Iyz0 += -m * cyW * zc;
+
+    throwBareIzzGmm2[w.throwIndex] += izzW;
+    throwMassG[w.throwIndex] += m;
+    bayCentrifugal[w.throwIndex].push({ mKg: m * 1e-3, cxM: cxW * 1e-3, cyM: cyW * 1e-3, zMm: zc });
+  }
+
+  for (const sb of geom.splitBridges) {
+    const pts = generateSplitBridgePoints(R, (sb.angleADeg * Math.PI) / 180, (sb.angleBDeg * Math.PI) / 180, cfg.rodDia, cfg.mainDia, cfg.pinMargin, 24);
+    const pm = polygonMoments2D(pts);
+    const m = pm.area * sb.thick * rho;
+    const zc = sb.zCenter;
+    massG += m; mx += m * pm.cx; my += m * pm.cy; mz += m * zc;
+    const iz_term = m * (zc * zc + (sb.thick * sb.thick) / 12);
+    Ixx0 += rho * sb.thick * pm.ixxA + iz_term;
+    Iyy0 += rho * sb.thick * pm.iyyA + iz_term;
+    const izzB = rho * sb.thick * (pm.ixxA + pm.iyyA);
+    Izz0 += izzB; Ixy0 += -rho * sb.thick * pm.pxyA; Ixz0 += -m * pm.cx * zc; Iyz0 += -m * pm.cy * zc;
+    throwBareIzzGmm2[sb.throwIndex] += izzB;
+    throwMassG[sb.throwIndex] += m;
+    bayCentrifugal[sb.throwIndex].push({ mKg: m * 1e-3, cxM: pm.cx * 1e-3, cyM: pm.cy * 1e-3, zMm: zc });
+  }
+
+  const massKg = massG / 1000;
+  const volCm3 = (massG / rho) / 1000;
+  const comX = massG > 0 ? mx / massG : 0;
+  const comY = massG > 0 ? my / massG : 0;
+  const comZ = massG > 0 ? mz / massG : 0;
+
+  const k2m = 1e-9;
+  const tensorCom = {
+    Ixx: (Ixx0 - massG * (comY * comY + comZ * comZ)) * k2m,
+    Iyy: (Iyy0 - massG * (comX * comX + comZ * comZ)) * k2m,
+    Izz: (Izz0 - massG * (comX * comX + comY * comY)) * k2m,
+    Ixy: (Ixy0 + massG * comX * comY) * k2m,
+    Ixz: (Ixz0 + massG * comX * comZ) * k2m,
+    Iyz: (Iyz0 + massG * comY * comZ) * k2m
+  };
+
+  // --- Bobweights & 2-Plane Dynamic Balance ---
+  const mRodRotG = cfg.rodMass * (cfg.rodRotPct / 100);
+  const mRodRecG = cfg.rodMass - mRodRotG;
+  const mRecPerCylG = cfg.pistonMass + mRodRecG;
+  const bf = cfg.balanceFactor / 100;
+  const bobweightSingleG = mRodRotG + bf * mRecPerCylG;
+  const bobweightPerPinG = geom.isVShared ? (2 * bobweightSingleG) : bobweightSingleG;
+
+  const zFrontPlane = geom.webs[0].zCenter;
+  const zRearPlane  = geom.webs[geom.webs.length - 1].zCenter;
+  const planeSpan = Math.max(10, zRearPlane - zFrontPlane);
+
+  const bareUx = mx, bareUy = my, bareCx = -Ixz0, bareCy = -Iyz0;
+  let bobUx = bareUx, bobUy = bareUy, bobCx = bareCx, bobCy = bareCy;
+
+  for (const t of geom.throws) {
+    const mBob = t.rods * bobweightSingleG;
+    const rad = (t.angleDeg * Math.PI) / 180;
+    const px = R * Math.sin(rad), py = R * Math.cos(rad);
+    bobUx += mBob * px; bobUy += mBob * py;
+    bobCx += mBob * px * t.zCenter; bobCy += mBob * py * t.zCenter;
+  }
+
+  function solveTwoPlane(Ux, Uy, Cx, Cy) {
+    const rX = (Cx - Ux * zFrontPlane) / planeSpan;
+    const rY = (Cy - Uy * zFrontPlane) / planeSpan;
+    const fX = Ux - rX, fY = Uy - rY;
+    return {
+      staticGmm: Math.hypot(Ux, Uy),
+      frontGmm: Math.hypot(fX, fY), frontAngDeg: ((Math.atan2(fX, fY) * 180 / Math.PI) + 360) % 360,
+      rearGmm: Math.hypot(rX, rY),   rearAngDeg: ((Math.atan2(rX, rY) * 180 / Math.PI) + 360) % 360,
+      coupleGmm2: Math.hypot(Cx - Ux * geom.zGeoMid, Cy - Uy * geom.zGeoMid)
+    };
+  }
+
+  const mRecKg = mRecPerCylG * 1e-3;
+  const mRotPinKg = mRodRotG * 1e-3;
+  let rotUx_kgm = bareUx * 1e-6, rotUy_kgm = bareUy * 1e-6;
+  let rotCx_kgm2 = (bareCx - bareUx * geom.zGeoMid) * 1e-9;
+  let rotCy_kgm2 = (bareCy - bareUy * geom.zGeoMid) * 1e-9;
+
+  for (const t of geom.throws) {
+    const mBig = t.rods * mRotPinKg;
+    const rad = (t.angleDeg * Math.PI) / 180;
+    const px = R_m * Math.sin(rad), py = R_m * Math.cos(rad);
+    const dz = (t.zCenter - geom.zGeoMid) * 1e-3;
+    rotUx_kgm += mBig * px; rotUy_kgm += mBig * py;
+    rotCx_kgm2 += mBig * px * dz; rotCy_kgm2 += mBig * py * dz;
+    // Also add rotating rod big-end to bay centrifugal list for main bearing reaction solver
+    bayCentrifugal[t.index].push({ mKg: mBig, cxM: px, cyM: py, zMm: t.zCenter });
+  }
+
+  // Evaluate 360° shaking spectrum at opRpm
+  const omegaOp = (cfg.opRpm * 2 * Math.PI) / 60;
+  let peakF1 = 0, peakF2 = 0, peakFNet = 0, peakM1 = 0, peakM2 = 0, peakMNet = 0;
+  const shakeCurveN = [];
+
+  for (let k = 0; k < 72; k++) {
+    const th = (k * 5 * Math.PI) / 180;
+    let fx1 = 0, fy1 = 0, fx2 = 0, fy2 = 0, fxt = 0, fyt = 0;
+    let mx1 = 0, my1 = 0, mx2 = 0, my2 = 0, mxt = 0, myt = 0;
+
+    for (const cyl of geom.cylinders) {
+      const phi = th + ((cyl.pinAngleDeg - cyl.bankAngleDeg) * Math.PI) / 180;
+      const bRad = (cyl.bankAngleDeg * Math.PI) / 180;
+      const ux = Math.sin(bRad), uy = Math.cos(bRad);
+      const dz = (cyl.zCenter - geom.zGeoMid) * 1e-3;
+      const c1 = Math.cos(phi), c2 = lam * Math.cos(2 * phi), s = Math.sin(phi);
+      const ct = c1 + lam * (Math.cos(2 * phi) + lam * lam * Math.pow(s, 4)) / Math.pow(Math.max(0.05, 1 - lam * lam * s * s), 1.5);
+      const f1 = mRecKg * omegaOp * omegaOp * R_m * c1;
+      const f2 = mRecKg * omegaOp * omegaOp * R_m * c2;
+      const ft = mRecKg * omegaOp * omegaOp * R_m * ct;
+      fx1 += f1 * ux; fy1 += f1 * uy; fx2 += f2 * ux; fy2 += f2 * uy; fxt += ft * ux; fyt += ft * uy;
+      mx1 += -dz * f1 * uy; my1 += dz * f1 * ux; mx2 += -dz * f2 * uy; my2 += dz * f2 * ux; mxt += -dz * ft * uy; myt += dz * ft * ux;
+    }
+
+    const cT = Math.cos(th), sT = Math.sin(th);
+    const rFx = omegaOp * omegaOp * (rotUx_kgm * cT + rotUy_kgm * sT);
+    const rFy = omegaOp * omegaOp * (-rotUx_kgm * sT + rotUy_kgm * cT);
+    const rCx = omegaOp * omegaOp * (rotCx_kgm2 * cT + rotCy_kgm2 * sT);
+    const rCy = omegaOp * omegaOp * (-rotCx_kgm2 * sT + rotCy_kgm2 * cT);
+
+    const fNet = Math.hypot(fxt + rFx, fyt + rFy);
+    const mNet = Math.hypot(mxt - rCy, myt + rCx);
+    peakF1 = Math.max(peakF1, Math.hypot(fx1, fy1));
+    peakF2 = Math.max(peakF2, Math.hypot(fx2, fy2));
+    peakFNet = Math.max(peakFNet, fNet);
+    peakM1 = Math.max(peakM1, Math.hypot(mx1, my1));
+    peakM2 = Math.max(peakM2, Math.hypot(mx2, my2));
+    peakMNet = Math.max(peakMNet, mNet);
+    shakeCurveN.push(fNet);
+  }
+
+  return {
+    massProps: {
+      material: mat.name, densityKgM3: mat.density, massKg, volCm3,
+      comMm: [comX, comY, comZ], izzOriginKgM2: Izz0 * k2m, tensorCom,
+      totalDrivetrainIzzKgM2: Izz0 * k2m + cfg.flywheelI + cfg.damperI,
+      throwBareIzzKgM2: throwBareIzzGmm2.map(v => v * k2m),
+      nodeMassKg: { snout: snoutMassG * 1e-3, mains: mainMassG.map(v => v * 1e-3), throws: throwMassG.map(v => v * 1e-3), flange: flangeMassG * 1e-3 }
+    },
+    balance: {
+      bobweightSingleG, bobweightPerPinG, mRecPerCylG, mRodRotG, mRecKg, mRotPinKg,
+      zFrontPlane, zRearPlane,
+      bare: solveTwoPlane(bareUx, bareUy, bareCx, bareCy),
+      withBobweight: solveTwoPlane(bobUx, bobUy, bobCx, bobCy),
+      peakF1, peakF2, peakFNet, peakM1, peakM2, peakMNet,
+      rotUx_kgm, rotUy_kgm, rotCx_kgm2, rotCy_kgm2, shakeCurveN, bayCentrifugal
+    }
+  };
+}
+
+/**
+ * Compute exact instantaneous 2D radial load vectors on every Crankpin AND every Main Bearing
+ * via bay-by-bay statically determinate lever-arm equilibrium!
+ * Returns { pinForces: [{fx, fy, mag}], mainLoads: [{fx, fy, mag}], netShake: {fx, fy, mag} }
+ */
+function computeDynamicBearingLoads(cfg, geom, mb, thetaRad, omegaRadS, cylinderPressuresPa) {
+  const nMains = geom.mains.length;
+  const mainLoads = Array.from({ length: nMains }, () => ({ fx: 0, fy: 0, mag: 0 }));
+  const pinForces = [];
+  const boreArea = Math.PI * 0.25 * Math.pow(cfg.boreDia * 1e-3, 2);
+  const pAtm = 101325.0;
+  const lam = geom.lambda, R_m = geom.R_m;
+  const mRecKg = mb.balance.mRecKg;
+
+  let fxShake = 0, fyShake = 0;
+
+  // 1) Cylinder Gas Force + Reciprocating Inertia -> Con-rod axial force -> Crankpin -> Split to flanking Mains
+  for (let i = 0; i < geom.cylinders.length; i++) {
+    const cyl = geom.cylinders[i];
+    const phi = thetaRad + ((cyl.pinAngleDeg - cyl.bankAngleDeg) * Math.PI) / 180;
+    const bRad = (cyl.bankAngleDeg * Math.PI) / 180;
+    const ux = Math.sin(bRad), uy = Math.cos(bRad); // Cylinder axis pointing UP away from crank
+    const tx = Math.cos(bRad), ty = -Math.sin(bRad); // Perpendicular lateral thrust axis
+
+    const s = Math.sin(phi), c = Math.cos(phi);
+    const cosBeta = Math.sqrt(Math.max(0.05, 1 - lam * lam * s * s));
+    const sinBeta = lam * s;
+
+    // Reciprocating inertia force acting ON THE CRANKPIN along +u (upward at TDC):
+    const fRecUp = mRecKg * omegaRadS * omegaRadS * R_m * (c + lam * (Math.cos(2 * phi) + lam * lam * Math.pow(s, 4)) / Math.pow(cosBeta, 3));
+    fxShake += fRecUp * ux;
+    fyShake += fRecUp * uy;
+
+    // Gas force pushes piston DOWNWARD (-u):
+    const pCyl = cylinderPressuresPa ? cylinderPressuresPa[i] : pAtm;
+    const fGasDown = (pCyl - pAtm) * boreArea;
+
+    // Net axial force along cylinder axis acting on wrist pin (+u = upward pull, -u = downward push):
+    const fAxialOnPin = fRecUp - fGasDown;
+    // Con-rod transmits fAxialOnPin / cos(beta) along rod axis -> lateral component at crankpin:
+    const fRodLat = -fAxialOnPin * (sinBeta / cosBeta);
+
+    // Total pin load vector in World XY (gas + reciprocating inertia):
+    const fx = fAxialOnPin * ux + fRodLat * tx;
+    const fy = fAxialOnPin * uy + fRodLat * ty;
+    pinForces.push({ fx, fy, mag: Math.hypot(fx, fy), fGasDown, fRecUp });
+
+    // Project onto flanking Main Journals [throwIdx] and [throwIdx + 1] via axial lever arm!
+    const mL = geom.mains[cyl.throwIdx];
+    const mR = geom.mains[cyl.throwIdx + 1];
+    const span = Math.max(1, mR.zCenter - mL.zCenter);
+    const fracR = clamp((cyl.zCenter - mL.zCenter) / span, 0, 1);
+    const fracL = 1 - fracR;
+    mainLoads[cyl.throwIdx].fx += fx * fracL;
+    mainLoads[cyl.throwIdx].fy += fy * fracL;
+    mainLoads[cyl.throwIdx + 1].fx += fx * fracR;
+    mainLoads[cyl.throwIdx + 1].fy += fy * fracR;
+  }
+
+  // 2) Add rotating centrifugal loads of crankpins, webs, counterweights & rod big-ends in each bay!
+  const cT = Math.cos(thetaRad), sT = Math.sin(thetaRad);
+  const w2 = omegaRadS * omegaRadS;
+  for (let b = 0; b < geom.numThrows; b++) {
+    const mL = geom.mains[b], mR = geom.mains[b + 1];
+    const span = Math.max(1, mR.zCenter - mL.zCenter);
+    for (const el of mb.balance.bayCentrifugal[b]) {
+      // Rotate local (cxM, cyM) clockwise from +Y by thetaRad
+      const rx = el.cxM * cT + el.cyM * sT;
+      const ry = -el.cxM * sT + el.cyM * cT;
+      const fcx = el.mKg * w2 * rx;
+      const fcy = el.mKg * w2 * ry;
+      const fracR = clamp((el.zMm - mL.zCenter) / span, 0, 1);
+      const fracL = 1 - fracR;
+      mainLoads[b].fx += fcx * fracL;
+      mainLoads[b].fy += fcy * fracL;
+      mainLoads[b + 1].fx += fcx * fracR;
+      mainLoads[b + 1].fy += fcy * fracR;
+    }
+  }
+
+  for (const ml of mainLoads) ml.mag = Math.hypot(ml.fx, ml.fy);
+
+  // Net whole-engine shaking force (reciprocating + rotating centrifugal unbalance)
+  const rFx = w2 * (mb.balance.rotUx_kgm * cT + mb.balance.rotUy_kgm * sT);
+  const rFy = w2 * (-mb.balance.rotUx_kgm * sT + mb.balance.rotUy_kgm * cT);
+  const netFx = fxShake + rFx, netFy = fyShake + rFy;
+
+  return {
+    pinForces,
+    mainLoads,
+    netShake: { fx: netFx, fy: netFy, mag: Math.hypot(netFx, netFy) }
+  };
+}
+
+// --- INLINED MODULE: crank_thermal_lubrication.js ---
+/**
+ * crank_thermal_lubrication.js — Ocvirk Short-Bearing Hydrodynamic Lubrication,
+ * Implicit Backward-Euler 1D Transient Nodal Thermal ODE Solver & Hot Bearing Clearance
+ */
+
+function solveTridiag(a, b, c, d) {
+  const n = d.length;
+  const cp = new Array(n).fill(0);
+  const dp = new Array(n).fill(0);
+  cp[0] = c[0] / b[0];
+  dp[0] = d[0] / b[0];
+  for (let i = 1; i < n; i++) {
+    const denom = b[i] - a[i] * cp[i - 1];
+    cp[i] = i < n - 1 ? c[i] / denom : 0;
+    dp[i] = (d[i] - a[i] * dp[i - 1]) / denom;
+  }
+  const x = new Array(n).fill(0);
+  x[n - 1] = dp[n - 1];
+  for (let i = n - 2; i >= 0; i--) x[i] = dp[i] - cp[i] * x[i + 1];
+  return x;
+}
+
+/**
+ * Exact Ocvirk Short-Bearing Hydrodynamic Solution via Monotonic Bisection
+ * W_bar = (F * c^2) / (mu * omega * R * L^3) = (eps / (4*(1-eps^2)^2)) * sqrt(pi^2*(1-eps^2) + 16*eps^2)
+ */
+function solveOcvirkBearing(loadN, diaM, lenM, radialClearanceM, muPaS, omegaRadS) {
+  const rM = diaM * 0.5;
+  const wAbs = Math.max(Math.abs(omegaRadS), 1.0);
+  const fAbs = Math.max(Math.abs(loadN), 10.0);
+  const cEff = Math.max(radialClearanceM, 2e-6); // floor at 2 µm (seizure boundary)
+  const wTarget = (fAbs * cEff * cEff) / Math.max(muPaS * wAbs * rM * Math.pow(lenM, 3), 1e-18);
+
+  let lo = 0.0, hi = 0.996;
+  for (let it = 0; it < 18; it++) {
+    const mid = 0.5 * (lo + hi);
+    const om2 = 1.0 - mid * mid;
+    const wMid = (mid / (4.0 * om2 * om2)) * Math.sqrt(Math.PI * Math.PI * om2 + 16.0 * mid * mid);
+    if (wMid < wTarget) lo = mid; else hi = mid;
+  }
+  const eps = 0.5 * (lo + hi);
+  const hMinUm = cEff * (1.0 - eps) * 1e6;
+  const som = (muPaS * (wAbs / (2 * Math.PI)) * diaM * lenM / fAbs) * Math.pow(rM / cEff, 2);
+
+  // Hydrodynamic Petroff + Eccentricity shear power + boundary friction penalty if h_min < 2 µm
+  const petroffW = (2.0 * Math.PI * muPaS * Math.pow(rM, 3) * lenM * wAbs * wAbs) / cEff;
+  let frictionW = petroffW / Math.sqrt(Math.max(0.015, 1.0 - eps * eps));
+  if (hMinUm < 2.0) {
+    // Mixed/boundary lubrication metal-to-metal drag surge!
+    const boundaryFrac = (2.0 - hMinUm) / 2.0;
+    frictionW += boundaryFrac * 0.08 * fAbs * (rM * wAbs); // UNGRADED empirical constant — no source
+  }
+  return { eps, hMinUm, sommerfeld: som, frictionW, boundaryWarning: hMinUm < 2.2 };
+}
+
+function createThermalNetwork(cfg, geom, mb) {
+  const mat = MATERIALS[cfg.material] || MATERIALS.steel4340;
+  const nodes = [];
+  const nm = mb.massProps.nodeMassKg;
+
+  nodes.push({
+    label: 'Snout', type: 'end', index: 0,
+    zCenter: (geom.frontSnout.z0 + geom.frontSnout.z1) * 0.5,
+    len: geom.frontSnout.len + geom.frontShoulder.len, dia: geom.frontSnout.dia,
+    massKg: Math.max(0.08, nm.snout), Cth_JK: Math.max(0.08, nm.snout) * mat.cp_JkgK,
+    tempC: cfg.ambientTemp, Q_gen: 0, hMinUm: 99, hotClearanceUm: cfg.coldClearance * 1000
+  });
+
+  for (let i = 0; i < geom.numThrows; i++) {
+    const m = geom.mains[i];
+    const mMass = Math.max(0.1, nm.mains[i]);
+    nodes.push({
+      label: `M${i + 1}`, type: 'main', index: i,
+      zCenter: m.zCenter, len: m.width, dia: m.dia,
+      massKg: mMass, Cth_JK: mMass * mat.cp_JkgK,
+      tempC: cfg.ambientTemp, Q_gen: 0, hMinUm: 15, hotClearanceUm: cfg.coldClearance * 1000
+    });
+
+    const pins = geom.throws.filter(t => t.index === i);
+    const tWidthTot = pins.reduce((acc, t) => acc + t.width, 0);
+    const tZmid = pins.reduce((acc, t) => acc + t.zCenter, 0) / pins.length;
+    const tMass = Math.max(0.2, nm.throws[i]);
+    nodes.push({
+      label: `T${i + 1}`, type: 'throw', index: i,
+      zCenter: tZmid, len: tWidthTot + cfg.webThick * 2, pinWidthMm: tWidthTot, dia: cfg.rodDia,
+      rods: geom.isVShared || geom.isSplit ? 2 : 1,
+      massKg: tMass, Cth_JK: tMass * mat.cp_JkgK,
+      tempC: cfg.ambientTemp, Q_gen: 0, hMinUm: 15, hotClearanceUm: cfg.coldClearance * 1000
+    });
+  }
+
+  const lastM = geom.mains[geom.numThrows];
+  const lMass = Math.max(0.1, nm.mains[geom.numThrows]);
+  nodes.push({
+    label: `M${geom.numThrows + 1}`, type: 'main', index: geom.numThrows,
+    zCenter: lastM.zCenter, len: lastM.width, dia: lastM.dia,
+    massKg: lMass, Cth_JK: lMass * mat.cp_JkgK,
+    tempC: cfg.ambientTemp, Q_gen: 0, hMinUm: 15, hotClearanceUm: cfg.coldClearance * 1000
+  });
+
+  const fMass = Math.max(0.15, nm.flange);
+  nodes.push({
+    label: 'Flange', type: 'end', index: 1,
+    zCenter: (geom.rearSeal.z0 + geom.rearFlange.z1) * 0.5,
+    len: geom.rearSeal.len + geom.rearFlange.len, dia: geom.rearFlange.dia,
+    massKg: fMass, Cth_JK: fMass * mat.cp_JkgK,
+    tempC: cfg.ambientTemp, Q_gen: 0, hMinUm: 99, hotClearanceUm: cfg.coldClearance * 1000
+  });
+
+  return { nodes, elapsedThermalSec: 0 };
+}
+
+/**
+ * Assemble coupled thermal-lubrication nodal equations and step forward via Implicit Backward-Euler!
+ * If dt === Infinity, solves exact steady-state equilibrium directly!
+ */
+function stepThermalAndLubrication(cfg, geom, thermNet, omegaRadS, mainLoadMagsN, pinLoadMagsN, peakBarEst, dtSec) {
+  const mat = MATERIALS[cfg.material] || MATERIALS.steel4340;
+  const blockMat = BLOCK_MATERIALS[cfg.blockMaterial] || BLOCK_MATERIALS.iron;
+  const cteCrank = mat.cte_e6 * 1e-6;
+  const cteBlock = blockMat.cte_e6 * 1e-6;
+  const rpm = Math.abs(omegaRadS) * 60 / (2 * Math.PI);
+  const T_oil = cfg.oilTemp;
+  const T_amb = cfg.ambientTemp;
+  const T_endSink = T_amb + 0.62 * (T_oil - T_amb); // UNGRADED empirical constant — no source
+  const blockTempC = T_amb + 0.92 * (T_oil - T_amb); // UNGRADED empirical constant — no source
+
+  const nodes = thermNet.nodes;
+  const n = nodes.length;
+  const a = new Array(n).fill(0), b = new Array(n).fill(0), c = new Array(n).fill(0), d = new Array(n).fill(0);
+
+  let totalBearingLossW = 0;
+  let minOilFilmUm = 999;
+  const mainFilmUm = [];
+  const pinFilmUm = [];
+
+  // Axial main<->throw conduction runs through the web plate, not through a
+  // circle of average journal diameter: use the file's own web-profile area
+  // (generateWebPoints + polygonMoments2D, same call computeMassAndBalance
+  // uses for web mass). End<->main links keep the circular shaft area below.
+  const webAreaCwM2 = polygonMoments2D(generateWebPoints(geom.R, cfg.mainDia, cfg.rodDia, true, cfg.cwRadius, cfg.cwArc, cfg.webWidth, cfg.pinMargin, cfg.cwStyle, cfg.cwPhase, 30)).area * 1e-6;
+  const webAreaPlainM2 = polygonMoments2D(generateWebPoints(geom.R, cfg.mainDia, cfg.rodDia, false, cfg.cwRadius, cfg.cwArc, cfg.webWidth, cfg.pinMargin, cfg.cwStyle, cfg.cwPhase, 30)).area * 1e-6;
+  const webAreaForLink = (nodeA, nodeB) => {
+    const t = nodeA.type === 'throw' ? nodeA : nodeB;
+    const w = geom.webs.find((wb) => wb.throwIndex === t.index && wb.side === (nodeB.type === 'throw' ? 0 : 1));
+    return (w ? w.hasCW : true) ? webAreaCwM2 : webAreaPlainM2;
+  };
+
+  for (let i = 0; i < n; i++) {
+    const nd = nodes[i];
+    // Local oil film temp is average of node metal temp and sump supply temp
+    const filmTempC = 0.55 * nd.tempC + 0.45 * T_oil; // UNGRADED empirical constant — no source
+    const muLocal = oilViscosityPaS(filmTempC, cfg.oilGrade);
+
+    if (nd.type === 'main') {
+      const journalGrowUm = nd.dia * cteCrank * (nd.tempC - T_amb) * 1000;
+      const houseGrowUm   = nd.dia * cteBlock * (blockTempC - T_amb) * 1000;
+      const hotClrUm = cfg.coldClearance * 1000 + 0.5 * (houseGrowUm - journalGrowUm);
+      nd.hotClearanceUm = hotClrUm;
+      const fLoad = mainLoadMagsN ? (mainLoadMagsN[nd.index] || 1500) : 4500;
+      const ocv = solveOcvirkBearing(fLoad, nd.dia * 1e-3, nd.len * 1e-3, hotClrUm * 1e-6, muLocal, omegaRadS);
+      nd.Q_gen = ocv.frictionW;
+      nd.hMinUm = ocv.hMinUm;
+      totalBearingLossW += ocv.frictionW;
+      mainFilmUm.push(ocv.hMinUm);
+      if (ocv.hMinUm < minOilFilmUm) minOilFilmUm = ocv.hMinUm;
+    } else if (nd.type === 'throw') {
+      const hotClrUm = cfg.coldClearance * 1000 + 0.5 * (nd.dia * (12.0e-6 - cteCrank) * (nd.tempC - T_amb) * 1000);
+      nd.hotClearanceUm = hotClrUm;
+      const fLoad = pinLoadMagsN ? (pinLoadMagsN[nd.index] || 3000) : 9000;
+      const ocv = solveOcvirkBearing(fLoad, nd.dia * 1e-3, (nd.pinWidthMm || cfg.rodWidth) * 1e-3, hotClrUm * 1e-6, muLocal, omegaRadS);
+      const qPistonCond = (nd.rods || 1) * (peakBarEst / 110) * Math.pow(cfg.boreDia / 86, 2) * (38 + 0.013 * rpm); // UNGRADED empirical constant — no source
+      nd.Q_gen = ocv.frictionW + qPistonCond;
+      nd.hMinUm = ocv.hMinUm;
+      totalBearingLossW += ocv.frictionW;
+      pinFilmUm.push(ocv.hMinUm);
+      if (ocv.hMinUm < minOilFilmUm) minOilFilmUm = ocv.hMinUm;
+    } else {
+      nd.Q_gen = nd.label === 'Snout' ? (8 + 0.002 * rpm) : (14 + 0.004 * rpm);
+      nd.hMinUm = 99;
+    }
+
+    const d_m = nd.dia * 1e-3, l_m = Math.max(0.01, nd.len * 1e-3);
+    const aSurf = Math.PI * d_m * l_m + (nd.type === 'throw' ? 0.0055 : 0.0018);
+    const hCool = nd.type === 'end' ? 520 : (nd.type === 'main' ? (1650 + 0.12 * rpm) : (1400 + 0.10 * rpm)); // UNGRADED empirical constant — no source
+    const gCool = hCool * aSurf;
+    const tSink = nd.type === 'end' ? T_endSink : T_oil;
+
+    const invDtC = Number.isFinite(dtSec) && dtSec > 0 ? (nd.Cth_JK / dtSec) : 0;
+    b[i] = invDtC + gCool;
+    d[i] = invDtC * nd.tempC + nd.Q_gen + gCool * tSink;
+
+    if (i > 0) {
+      const dz = Math.max(0.015, Math.abs(nd.zCenter - nodes[i - 1].zCenter) * 1e-3);
+      const isWebLink = (nd.type === 'main' && nodes[i - 1].type === 'throw') || (nd.type === 'throw' && nodes[i - 1].type === 'main');
+      const aCond = isWebLink ? webAreaForLink(nodes[i - 1], nd) : Math.PI * 0.25 * Math.pow(0.5 * (nd.dia + nodes[i - 1].dia) * 1e-3, 2);
+      const gCond = mat.k_WmK * aCond / dz;
+      a[i] = -gCond; b[i] += gCond;
+    }
+    if (i < n - 1) {
+      const dz = Math.max(0.015, Math.abs(nodes[i + 1].zCenter - nd.zCenter) * 1e-3);
+      const isWebLink = (nd.type === 'main' && nodes[i + 1].type === 'throw') || (nd.type === 'throw' && nodes[i + 1].type === 'main');
+      const aCond = isWebLink ? webAreaForLink(nd, nodes[i + 1]) : Math.PI * 0.25 * Math.pow(0.5 * (nd.dia + nodes[i + 1].dia) * 1e-3, 2);
+      const gCond = mat.k_WmK * aCond / dz;
+      c[i] = -gCond; b[i] += gCond;
+    }
+  }
+
+  const nextTemps = solveTridiag(a, b, c, d);
+  for (let i = 0; i < n; i++) nodes[i].tempC = nextTemps[i];
+  if (Number.isFinite(dtSec) && dtSec > 0) thermNet.elapsedThermalSec += dtSec;
+
+  const minTempC = Math.min(...nextTemps);
+  const maxTempC = Math.max(...nextTemps);
+  const meanTempC = nextTemps.reduce((acc, v) => acc + v, 0) / n;
+  const mainNodes = nodes.filter(nd => nd.type === 'main');
+  const pinNodes  = nodes.filter(nd => nd.type === 'throw');
+  const maxMainTempC = Math.max(...mainNodes.map(nd => nd.tempC));
+  const maxPinTempC  = Math.max(...pinNodes.map(nd => nd.tempC));
+  const minHotMainClrUm = Math.min(...mainNodes.map(nd => nd.hotClearanceUm));
+  const totalAxialGrowthMm = geom.totalLength * cteCrank * (meanTempC - T_amb);
+  const mainDiaGrowthUm = cfg.mainDia * cteCrank * (maxMainTempC - T_amb) * 1000;
+
+  return {
+    oilGrade: cfg.oilGrade,
+    muOilSumpMPas: oilViscosityPaS(T_oil, cfg.oilGrade) * 1000,
+    blockMaterial: blockMat.name,
+    totalBearingLossW,
+    minTempC, maxTempC, meanTempC, maxMainTempC, maxPinTempC,
+    totalAxialGrowthMm, mainDiaGrowthUm,
+    hotMainClearanceUm: minHotMainClrUm,
+    minOilFilmUm, mainFilmUm, pinFilmUm,
+    elapsedThermalSec: thermNet.elapsedThermalSec,
+    nodes
+  };
+}
+
+function sampleTempAtZ(nodes, zMm) {
+  if (!nodes || nodes.length === 0) return 20;
+  if (zMm <= nodes[0].zCenter) return nodes[0].tempC;
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const z0 = nodes[i].zCenter, z1 = nodes[i + 1].zCenter;
+    if (zMm <= z1) {
+      const f = (zMm - z0) / Math.max(1e-6, z1 - z0);
+      return nodes[i].tempC + f * (nodes[i + 1].tempC - nodes[i].tempC);
+    }
+  }
+  return nodes[nodes.length - 1].tempC;
+}
+
+// --- INLINED MODULE: crank_torsional_rk4.js ---
+/**
+ * crank_torsional_rk4.js — Carter Torsional Stiffness, Jacobi Modal Eigenvalue Solver,
+ * Wiebe 4-Stroke Thermodynamic Pressure Model, & Coupled N-DOF RK4 Torsional Dynamics
+ * with Exact Lagrangian Variable Reciprocating Inertia I_i(theta) & Inertial Torque
+ */
+
+function jacobiEigen(A, maxIter = 120, tol = 1e-10) {
+  const n = A.length;
+  const M = A.map(row => row.slice());
+  const V = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+  for (let iter = 0; iter < maxIter; iter++) {
+    let p = 0, q = 1, maxVal = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const av = Math.abs(M[i][j]);
+        if (av > maxVal) { maxVal = av; p = i; q = j; }
+      }
+    }
+    if (maxVal < tol) break;
+    const app = M[p][p], aqq = M[q][q], apq = M[p][q];
+    const theta = Math.abs(app - aqq) < 1e-18 ? Math.PI / 4 : 0.5 * Math.atan2(2 * apq, aqq - app);
+    const c = Math.cos(theta), s = Math.sin(theta);
+    for (let i = 0; i < n; i++) {
+      if (i !== p && i !== q) {
+        const mip = M[i][p], miq = M[i][q];
+        M[i][p] = M[p][i] = c * mip - s * miq;
+        M[i][q] = M[q][i] = s * mip + c * miq;
+      }
+    }
+    M[p][p] = c * c * app - 2 * s * c * apq + s * s * aqq;
+    M[q][q] = s * s * app + 2 * s * c * apq + c * c * aqq;
+    M[p][q] = M[q][p] = 0;
+    for (let i = 0; i < n; i++) {
+      const vip = V[i][p], viq = V[i][q];
+      V[i][p] = c * vip - s * viq;
+      V[i][q] = s * vip + c * viq;
+    }
+  }
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => M[a][a] - M[b][b]);
+  return {
+    values: order.map(k => M[k][k]),
+    vectors: order.map(k => Array.from({ length: n }, (_, i) => V[i][k]))
+  };
+}
+
+/**
+ * Physically grounded 4-stroke Polytropic + Wiebe Burn cylinder pressure P(cycleDeg) in Pascals.
+ * Used as internal fallback when no external cylinderPressuresPa array is injected.
+ */
+function computeWiebeCylinderPressurePa(cycleDeg, cfg, geom, throttle = 0.5) {
+  const deg = ((cycleDeg % 720) + 720) % 720;
+  const th = (deg * Math.PI) / 180;
+  const R = geom.R_m, L = geom.L_rod_m, lam = geom.lambda;
+  const Ap = Math.PI * 0.25 * Math.pow(cfg.boreDia * 1e-3, 2);
+  const Vd = Ap * (cfg.stroke * 1e-3);
+  const rc = Math.max(6.0, cfg.rc || 10.5);
+  const Vc = Vd / (rc - 1.0);
+  const s = Math.sin(th);
+  const x = R * (1 - Math.cos(th)) + L * (1 - Math.sqrt(Math.max(1e-6, 1 - lam * lam * s * s)));
+  const V = Vc + Ap * x;
+  const V_bdc = Vc + Vd;
+  const pAtm = 101325.0;
+  const boost = Math.max(0.8, cfg.boostBar || 1.0);
+  const thr = clamp(throttle, 0, 1);
+
+  let pMan, gammaC, gammaE, socDeg, durDeg, qIn, burnCenter;
+  if (cfg.fuelMode === 'diesel') {
+    pMan = pAtm * (1.0 + (boost - 1.0) * (0.18 + 0.82 * thr));
+    gammaC = 1.36; gammaE = 1.31; socDeg = -8.0; durDeg = 36.0; burnCenter = 9.0;
+    const mAir = (pMan * V_bdc) / (287.0 * 320.0);
+    qIn = mAir * (0.007 + 0.042 * thr) * 42.8e6 * 0.56;
+  } else {
+    pMan = pAtm * boost * (0.28 + 0.72 * thr);
+    gammaC = 1.35; gammaE = 1.30; socDeg = -15.0; durDeg = 38.0; burnCenter = 8.0;
+    const mAir = (pMan * V_bdc) / (287.0 * 315.0);
+    qIn = mAir * (1.0 / 14.7) * 44.0e6 * 0.48;
+  }
+
+  const pExh = pAtm * 1.08;
+  const rel = deg <= 180 ? deg : (deg - 720);
+  if (deg >= 360 && deg < 540) return pMan;
+  if (deg >= 180 && deg < 360) return pExh;
+
+  const pMotored = pMan * Math.pow(V_bdc / V, gammaC);
+  if (rel <= socDeg) return pMotored;
+
+  const u = clamp((rel - socDeg) / durDeg, 0, 1);
+  const xb = 1.0 - Math.exp(-5.0 * u * u * u);
+  const bRad = (burnCenter * Math.PI) / 180;
+  const xRef = R * (1 - Math.cos(bRad)) + L * (1 - Math.sqrt(1 - lam * lam * Math.sin(bRad) ** 2));
+  const V_ref = Vc + Ap * xRef;
+  const deltaP = ((gammaE - 1.0) * qIn * xb / V) * Math.pow(V_ref / Math.max(V, V_ref), gammaE - 1.0);
+  let pTot = pMotored + deltaP;
+  if (deg > 145 && deg < 180) {
+    const blend = (deg - 145) / 35.0;
+    pTot = pTot * (1 - blend) + pExh * blend;
+  }
+  return pTot;
+}
+
+function buildTorsionalModel(cfg, geom, mb) {
+  const mat = MATERIALS[cfg.material] || MATERIALS.steel4340;
+  const G_Pa = mat.G_GPa * 1e9;
+  const dm = cfg.mainDia * 1e-3, dr = cfg.rodDia * 1e-3, dh = (cfg.rodDia * (cfg.hollowPct / 100)) * 1e-3;
+  const J_main = (Math.PI / 32) * Math.pow(dm, 4);
+  const J_pin  = (Math.PI / 32) * (Math.pow(dr, 4) - Math.pow(dh, 4));
+  const lm = cfg.mainWidth * 1e-3, lr = geom.effRodWidth * 1e-3;
+  const tw = cfg.webThick * 1e-3, ww = cfg.webWidth * 1e-3;
+
+  // Carter / Ker-Wilson equivalent torsional stiffness of one throw
+  const Leq_throw = lm + 0.85 * lr * (J_main / Math.max(J_pin, 1e-12)) + 2.0 * (0.75 * geom.R_m * Math.pow(dm, 4) / Math.max(tw * Math.pow(ww, 3), 1e-12));
+  const Kt_throw = (G_Pa * J_main) / Math.max(Leq_throw, 1e-5);
+  const Kt_snout = (G_Pa * (Math.PI / 32) * Math.pow(cfg.snoutDia * 1e-3, 4)) / Math.max(cfg.snoutLen * 1e-3, 0.01);
+  const Kt_rear  = Kt_throw * 1.25; // UNGRADED empirical constant — no source
+
+  // (numThrows + 2)-DOF: [0: Damper, 1..numThrows: Throws, numThrows+1: Flywheel]
+  const nDof = geom.numThrows + 2;
+  const I_base = new Array(nDof).fill(0);
+  const I_modal = new Array(nDof).fill(0);
+  I_base[0] = I_modal[0] = Math.max(0.0004, cfg.damperI);
+
+  for (let i = 0; i < geom.numThrows; i++) {
+    const rodsHere = geom.isVShared || geom.isSplit ? 2 : 1;
+    // Rotating inertia (crank throw + rod big-end rotating mass) — reciprocating part is added EXACTLY via Lagrangian I_var(theta)!
+    const iRot = Math.max(0.0004, mb.massProps.throwBareIzzKgM2[i] + rodsHere * mb.balance.mRotPinKg * geom.R_m * geom.R_m);
+    I_base[i + 1] = iRot;
+    // Mean linearized inertia for eigenmode analysis includes +0.5 * m_rec * R^2
+    I_modal[i + 1] = iRot + rodsHere * 0.5 * mb.balance.mRecKg * geom.R_m * geom.R_m;
+  }
+  I_base[nDof - 1] = I_modal[nDof - 1] = Math.max(0.01, cfg.flywheelI);
+
+  const K_links = [Kt_snout];
+  for (let i = 0; i < geom.numThrows - 1; i++) K_links.push(Kt_throw);
+  K_links.push(Kt_rear);
+
+  // Structural + Harmonic Damper viscous damping per shaft link
+  const C_links = K_links.map((k, idx) => {
+    const iEff = (I_modal[idx] * I_modal[idx + 1]) / (I_modal[idx] + I_modal[idx + 1]);
+    const zeta = idx === 0 ? clamp(cfg.damperZeta || 0.18, 0.02, 0.6) : 0.035; // UNGRADED empirical constant — no source
+    return 2.0 * zeta * Math.sqrt(k * iEff);
+  });
+
+  // Eigenvalue modal solve (Jacobi)
+  const Kmat = Array.from({ length: nDof }, () => new Array(nDof).fill(0));
+  for (let i = 0; i < K_links.length; i++) {
+    const k = K_links[i];
+    Kmat[i][i] += k; Kmat[i + 1][i + 1] += k;
+    Kmat[i][i + 1] -= k; Kmat[i + 1][i] -= k;
+  }
+  const Amat = Array.from({ length: nDof }, (_, i) =>
+    Array.from({ length: nDof }, (_, j) => Kmat[i][j] / Math.sqrt(I_modal[i] * I_modal[j]))
+  );
+  const eig = jacobiEigen(Amat);
+  const freqsHz = eig.values.map(ev => Math.sqrt(Math.max(0, ev)) / (2 * Math.PI));
+  const fn1Hz = freqsHz.length > 1 ? freqsHz[1] : 0;
+  const fn2Hz = freqsHz.length > 2 ? freqsHz[2] : 0;
+  const omegaMaxRadS = Math.sqrt(Math.max(1, eig.values[eig.values.length - 1]));
+
+  const mode1Shape = eig.vectors.length > 1 ? eig.vectors[1].map((v, i) => v / Math.sqrt(I_modal[i])) : [0, 1];
+  const m1Max = Math.max(1e-9, ...mode1Shape.map(Math.abs));
+  const mode1Norm = mode1Shape.map(v => v / m1Max);
+
+  const majorOrder = Math.max(0.5, geom.cylinders.length * 0.5);
+  return {
+    nDof, I_base, I_modal, K_links, C_links,
+    Kt_throw_kNmRad: Kt_throw / 1000, Leq_mm: Leq_throw * 1000,
+    fn1Hz, fn2Hz, omegaMaxRadS, majorOrder,
+    critRpmMajor: (fn1Hz * 60) / majorOrder,
+    critRpmHalf: (fn1Hz * 60) / (majorOrder / 2),
+    mode1Norm
+  };
+}
+
+/**
+ * Compute exact coupled N-DOF derivatives [dTheta/dt, dOmega/dt] including:
+ * - External OR Wiebe cylinder gas pressures
+ * - Exact Lagrangian Variable Inertia I_i(theta) = I_base + sum(m_rec * (dx/dphi)^2)
+ * - Exact Reciprocating Coriolis/Centripetal Inertial Torque: -m_rec * (dx/dphi) * (d²x/dphi²) * omega²
+ * - Coupled shaft link elastic restoring torque K*(dTheta) + damping C*(dOmega)
+ * - Hydrodynamic viscous bearing drag + Dyno load torque + Starter torque
+ */
+function evalDerivatives(cfg, geom, mb, tors, theta, omega, inputs) {
+  const n = tors.nDof;
+  const dTheta = new Float64Array(n);
+  const dOmega = new Float64Array(n);
+  const tauExt = new Float64Array(n);
+  const I_inst = new Float64Array(n);
+
+  for (let i = 0; i < n; i++) {
+    dTheta[i] = omega[i];
+    I_inst[i] = tors.I_base[i];
+  }
+
+  const boreArea = Math.PI * 0.25 * Math.pow(cfg.boreDia * 1e-3, 2);
+  const pAtm = 101325.0;
+  const R = geom.R_m, lam = geom.lambda;
+  const mRec = mb.balance.mRecKg;
+  const extP = inputs.cylinderPressuresPa; // Optional external pressure: 721-pt 720-deg trace (Pa), or legacy per-cylinder constants.
+
+  for (let c = 0; c < geom.cylinders.length; c++) {
+    const cyl = geom.cylinders[c];
+    const dofIdx = cyl.throwIdx + 1;
+    const thDof = theta[dofIdx];
+    const wDof  = omega[dofIdx];
+
+    // Relative slider-crank angle phi for this cylinder
+    const phi = thDof + ((cyl.pinAngleDeg - cyl.bankAngleDeg) * Math.PI) / 180;
+    const s = Math.sin(phi), co = Math.cos(phi);
+    const cosB = Math.sqrt(Math.max(0.05, 1 - lam * lam * s * s));
+
+    // Exact kinematic velocity lever dx/dphi and acceleration factor d²x/dphi²:
+    const dxdp = R * (s + (lam * s * co) / cosB);
+    const d2xdp2 = R * (co + lam * (Math.cos(2 * phi) + lam * lam * Math.pow(s, 4)) / Math.pow(cosB, 3));
+
+    // Exact Lagrangian variable inertia & inertial torque!
+    I_inst[dofIdx] += mRec * dxdp * dxdp;
+    const tauInertial = -mRec * dxdp * d2xdp2 * wDof * wDof;
+
+    // Cylinder Gas Torque (External Solver Pressure OR Internal Wiebe Pressure)
+    // External pressure is a 721-point 720-degree trace P(theta) (see
+    // parseExternalPressuresPa): sample it at this cylinder's cycle angle in
+    // each RK4 stage, so every stage sees the pressure at its own theta.
+    // Legacy form (length == cylinder count) = one constant pressure per
+    // cylinder, kept for direct API callers; the UI no longer produces it.
+    const fireOff = geom.firingOffsets[c] || 0;
+    const cycleDeg = (((thDof * 180) / Math.PI) - fireOff) % 720;
+    let pCylPa;
+    if (extP && extP.length === 721) {
+      pCylPa = samplePressureTracePa(extP, cycleDeg);
+    } else if (extP && extP.length > c) {
+      pCylPa = extP[c];
+    } else {
+      pCylPa = computeWiebeCylinderPressurePa(cycleDeg, cfg, geom, inputs.throttle ?? 0.35);
+    }
+    const tauGas = (pCylPa - pAtm) * boreArea * dxdp;
+    tauExt[dofIdx] += tauGas + tauInertial;
+  }
+
+  // Starter torque on flywheel (last DOF) and Dyno load torque on flywheel
+  const wFly = omega[n - 1];
+  const loadTau = Math.abs(wFly) > 0.5 ? Math.sign(wFly) * (inputs.loadTorqueNm || 0) : 0;
+  tauExt[n - 1] += (inputs.starterTorqueNm || 0) - loadTau;
+
+  // Viscous (proportional to omega) hydrodynamic bearing drag, distributed
+  // across throws from the live Ocvirk friction power. inputs.viscousDragTorqueNm
+  // is the Ocvirk-derived drag torque AT inputs.viscousDragRefOmegaRadS (step()
+  // sets both from the same operating point: viscousDragTorqueNm = prevLossW /
+  // curOmega, so the reference speed is that same curOmega by construction).
+  // Coefficient c = Tau_ref / omega_ref per throw; tau_drag = c * omega, so the
+  // drag equals the Ocvirk value exactly at the reference speed and scales
+  // linearly with speed elsewhere, vanishing at omega = 0 (no deadband: a
+  // viscous term needs none, unlike the Coulomb sign(omega) form it replaces).
+  // Fallback for direct API callers that pass no reference speed: the file's
+  // own reference speed cfg.opRpm ("Ref RPM"). The 2.0 N·m fallback value is unchanged.
+  const dragRefOmega = (inputs.viscousDragRefOmegaRadS && inputs.viscousDragRefOmegaRadS > 0)
+    ? inputs.viscousDragRefOmegaRadS
+    : (cfg.opRpm * 2 * Math.PI) / 60;
+  const dragCoeffPerThrow = (inputs.viscousDragTorqueNm || 2.0) / Math.max(1, geom.numThrows) / dragRefOmega;
+  for (let i = 1; i <= geom.numThrows; i++) {
+    tauExt[i] -= dragCoeffPerThrow * omega[i];
+  }
+
+  // Internal Shaft Elastic Springs & Damping (coupled N-DOF chain)
+  for (let i = 0; i < n - 1; i++) {
+    const tauLink = tors.K_links[i] * (theta[i + 1] - theta[i]) + tors.C_links[i] * (omega[i + 1] - omega[i]);
+    tauExt[i]     += tauLink;
+    tauExt[i + 1] -= tauLink;
+  }
+
+  for (let i = 0; i < n; i++) dOmega[i] = tauExt[i] / I_inst[i];
+  return { dTheta, dOmega };
+}
+
+/**
+ * Adaptive Sub-Stepped 4th-Order Runge-Kutta (RK4) step for Coupled N-DOF Torsional System!
+ */
+function stepTorsionalRK4(cfg, geom, mb, tors, dynState, dtSec, inputs) {
+  const n = tors.nDof;
+  // RK4 stability ceiling: h <= min(45 µs, 1.0 / omega_max)
+  const hMax = Math.min(4.5e-5, 1.0 / Math.max(100, tors.omegaMaxRadS));
+  const subSteps = Math.max(1, Math.min(600, Math.ceil(dtSec / hMax)));
+  const h = dtSec / subSteps;
+
+  const th = dynState.theta;
+  const om = dynState.omega;
+  const thTmp = new Float64Array(n);
+  const omTmp = new Float64Array(n);
+
+  for (let step = 0; step < subSteps; step++) {
+    const k1 = evalDerivatives(cfg, geom, mb, tors, th, om, inputs);
+
+    for (let i = 0; i < n; i++) { thTmp[i] = th[i] + 0.5 * h * k1.dTheta[i]; omTmp[i] = om[i] + 0.5 * h * k1.dOmega[i]; }
+    const k2 = evalDerivatives(cfg, geom, mb, tors, thTmp, omTmp, inputs);
+
+    for (let i = 0; i < n; i++) { thTmp[i] = th[i] + 0.5 * h * k2.dTheta[i]; omTmp[i] = om[i] + 0.5 * h * k2.dOmega[i]; }
+    const k3 = evalDerivatives(cfg, geom, mb, tors, thTmp, omTmp, inputs);
+
+    for (let i = 0; i < n; i++) { thTmp[i] = th[i] + h * k3.dTheta[i]; omTmp[i] = om[i] + h * k3.dOmega[i]; }
+    const k4 = evalDerivatives(cfg, geom, mb, tors, thTmp, omTmp, inputs);
+
+    for (let i = 0; i < n; i++) {
+      th[i] += (h / 6) * (k1.dTheta[i] + 2 * k2.dTheta[i] + 2 * k3.dTheta[i] + k4.dTheta[i]);
+      // NOTE (Fix Lane E): NO clamp on omega here. Clamping the RK4 update to
+      // [0, 13000 rpm] is not part of RK4: it replaces the 4th-order increment
+      // with a clipped value, destroys the integrator's order of accuracy, and
+      // forbids reverse rotation (omega < 0). The 13,000 rpm value is a
+      // config/display limit only; the integrator must see the true state.
+      // Telemetry/display reads the unclamped omega (liveRpm), so reverse
+      // rotation stays visible instead of being silently pinned at 0.
+      om[i] += (h / 6) * (k1.dOmega[i] + 2 * k2.dOmega[i] + 2 * k3.dOmega[i] + k4.dOmega[i]);
+    }
+  }
+
+  // Keep mean angle unwrapped smoothly modulo 4*PI (720 deg 4-stroke cycle) while preserving exact relative twists!
+  const flyBase = th[n - 1];
+  const fourPi = 4 * Math.PI;
+  if (flyBase >= fourPi || flyBase < 0) {
+    const wrapShift = Math.floor(flyBase / fourPi) * fourPi;
+    for (let i = 0; i < n; i++) th[i] -= wrapShift;
+  }
+
+  // Compute instantaneous elastic twist relative to flywheel & instantaneous link torques
+  const relTwistDeg = new Array(n);
+  const linkTorquesNm = new Array(n - 1);
+  for (let i = 0; i < n; i++) relTwistDeg[i] = ((th[i] - th[n - 1]) * 180) / Math.PI;
+  for (let i = 0; i < n - 1; i++) {
+    linkTorquesNm[i] = tors.K_links[i] * (th[i + 1] - th[i]) + tors.C_links[i] * (om[i + 1] - om[i]);
+  }
+  return { subSteps, dtSubUs: h * 1e6, relTwistDeg, linkTorquesNm };
+}
+
+// --- INLINED MODULE: crank_fea_stress.js ---
+/**
+ * crank_fea_stress.js — Live & Peak Structural FEA Stress, Fillet Kt, & Modified Goodman Fatigue (Marin-corrected Se, true cycle sigma_a/sigma_m)
+ */
+
+function computeLiveAndPeakFEA(cfg, geom, livePinLoadsN, liveLinkTorquesNm, peakCylBar, omegaRadS, mRecKg) {
+  const mat = MATERIALS[cfg.material] || MATERIALS.steel4340;
+  const dm = cfg.mainDia * 1e-3, dr = cfg.rodDia * 1e-3, dh = (cfg.rodDia * (cfg.hollowPct / 100)) * 1e-3;
+  const Z_pin  = (Math.PI / 32) * (Math.pow(dr, 4) - Math.pow(dh, 4)) / dr;
+  const J_pin  = (Math.PI / 32) * (Math.pow(dr, 4) - Math.pow(dh, 4));
+  const J_main = (Math.PI / 32) * Math.pow(dm, 4);
+
+  // Peterson fillet stress concentration Kt
+  const rfRatio = clamp(cfg.bevel / cfg.rodDia, 0.015, 0.15);
+  const Kt_fillet = clamp(1.18 + 0.14 / Math.pow(rfRatio, 0.42), 1.35, 3.2);
+  const spanM = geom.cylPitch * 1e-3;
+
+  // 1) Design-envelope peak stress (at peakCylBar & current speed)
+  const boreArea = Math.PI * 0.25 * Math.pow(cfg.boreDia * 1e-3, 2);
+  const peakGasForceN = (peakCylBar * 1e5) * boreArea; // kept: display + torque lines below; absolute P x A (pre-existing form, NOT gauge)
+  const peakInertN = mRecKg * omegaRadS * omegaRadS * geom.R_m * (1 + geom.lambda); // TDC inertia reference only; NOT used to combine peaks
+  // TRUE cycle-max pin force: gas + inertia evaluated at the SAME crank angle, then max over the cycle.
+  // Same per-angle combination as computeDynamicBearingLoads (fAxialOnPin = fRecUp - fGasDown, pin mag = |fAxial|/cosBeta).
+  // Gas from the file's own Wiebe P(theta) at WOT (throttle 1.0, matching peakDesignBar = _estimatePeakWiebeBar(1.0));
+  // the external P(theta) override is NOT visible inside this function, so the sweep uses the internal Wiebe model.
+  // Design envelope = cylinder 0 (phi offset = pinAngleDeg - bankAngleDeg of cylinders[0]); multi-cylinder phasing is not combined, as before.
+  // NOTE: gauge gas force (P - pAtm) here, consistent with computeDynamicBearingLoads; peakGasForceN above is absolute P x A.
+  // CLAMP (not a fix): the Wiebe EVO blend is unguarded past 145 deg and returns NEGATIVE absolute
+  // pressure near 705-720 deg (separate Wiebe bug, fixed by another lane, NOT here); absolute pressure
+  // cannot be < 0, so floor at 0. The true pressure there is motored ~25-35 bar and its |fAxial|
+  // (~10-14 kN) is well below the cycle max, so the floor cannot move the max - it only kills the artifact.
+  const pAtmPa = 101325.0;
+  const w2 = omegaRadS * omegaRadS;
+  const lamS = geom.lambda, RmS = geom.R_m;
+  const phiOff = geom.cylinders && geom.cylinders.length ? ((geom.cylinders[0].pinAngleDeg - geom.cylinders[0].bankAngleDeg) * Math.PI) / 180 : 0;
+  let designPinForceN = 0;
+  let sigMaxMPa = -Infinity, sigMinMPa = Infinity;
+  for (let deg = 0; deg < 720; deg += 2) {
+    const phi = (deg * Math.PI) / 180 + phiOff;
+    const sPhi = Math.sin(phi), cPhi = Math.cos(phi);
+    const cosBeta = Math.sqrt(Math.max(0.05, 1 - lamS * lamS * sPhi * sPhi));
+    const fRecUp = mRecKg * w2 * RmS * (cPhi + lamS * (Math.cos(2 * phi) + lamS * lamS * Math.pow(sPhi, 4)) / Math.pow(cosBeta, 3));
+    const pCylPa = Math.max(0, computeWiebeCylinderPressurePa(deg, cfg, geom, 1.0));
+    const fGasDown = (pCylPa - pAtmPa) * boreArea;
+    const fAxial = fRecUp - fGasDown;
+    const fPin = Math.abs(fAxial) / cosBeta;
+    if (fPin > designPinForceN) designPinForceN = fPin;
+    const sig = (Kt_fillet * (fAxial / cosBeta * spanM / 4.0) / Math.max(Z_pin, 1e-10)) * 1e-6;
+    if (sig > sigMaxMPa) sigMaxMPa = sig;
+    if (sig < sigMinMPa) sigMinMPa = sig;
+  }
+
+  const M_bendDesign = (designPinForceN * spanM) / 4.0;
+  const sigmaBendDesignMPa = (Kt_fillet * M_bendDesign / Math.max(Z_pin, 1e-10)) * 1e-6;
+  const torquePerCylPeak = peakGasForceN * geom.R_m * 0.34; // UNGRADED empirical constant — no source
+  const peakShaftTorqueNm = torquePerCylPeak * Math.max(1, Math.pow(geom.cylinders.length, 0.62)); // UNGRADED empirical constant — no source
+  const tauPinDesignMPa  = ((torquePerCylPeak * 1.45 * (dr * 0.5)) / Math.max(J_pin, 1e-12)) * 1e-6; // UNGRADED empirical constant — no source
+  const tauMainDesignMPa = ((peakShaftTorqueNm * (dm * 0.5)) / Math.max(J_main, 1e-12)) * 1e-6;
+
+  const vmPinDesignMPa  = Math.sqrt(sigmaBendDesignMPa ** 2 + 3 * tauPinDesignMPa ** 2);
+  const vmMainDesignMPa = Math.sqrt((sigmaBendDesignMPa * 0.55) ** 2 + 3 * tauMainDesignMPa ** 2); // UNGRADED empirical constant — no source
+  const peakDesignVmMPa = Math.max(vmPinDesignMPa, vmMainDesignMPa);
+
+  // 2) Instantaneous live stress from RK4 dynamic link torques & dynamic pin reaction forces
+  const perThrowVmMPa = [];
+  let liveMaxVmMPa = 0;
+  for (let t = 0; t < geom.numThrows; t++) {
+    const fPin = livePinLoadsN && livePinLoadsN[t] !== undefined ? livePinLoadsN[t] : designPinForceN;
+    const tqLink = liveLinkTorquesNm && liveLinkTorquesNm[t + 1] !== undefined ? Math.abs(liveLinkTorquesNm[t + 1]) : peakShaftTorqueNm;
+    const sigB = (Kt_fillet * (fPin * spanM / 4.0) / Math.max(Z_pin, 1e-10)) * 1e-6;
+    const tauT = ((tqLink * (dr * 0.5)) / Math.max(J_pin, 1e-12)) * 1e-6;
+    const vm = Math.sqrt(sigB * sigB + 3 * tauT * tauT);
+    perThrowVmMPa.push(vm);
+    if (vm > liveMaxVmMPa) liveMaxVmMPa = vm;
+  }
+
+  const refVm = Math.max(peakDesignVmMPa, liveMaxVmMPa, 0.1);
+  const yieldSF = mat.yieldMPa / refVm;
+  // 3) TRUE Modified Goodman fatigue (replaces the old Soderberg form mislabelled "Goodman"):
+  //    Cycle max/min are the SIGNED bending stresses from the sweep above (a von Mises magnitude
+  //    has no sign, so refVm alone can never give sigma_a/sigma_m).
+  //    sigma_a = (max-min)/2, sigma_m = (max+min)/2; 1/SF = sigma_a/Se + sigma_m/Sut (Goodman).
+  //    Compressive mean stress does not reduce fatigue life in this model: mean term clamped at >= 0.
+  //    Se = Marin-corrected laboratory endurance: Se = kMarin * mat.enduranceMPa, with
+  //      kMarin = ka*kb*kc*kd*ke = 0.80*0.85*1.00*1.00*0.897 = 0.610 (ASSUMED/UNGRADED values:
+  //      ka 0.80 machined surface, kb 0.85 size, kc 1.00 bending load, kd 1.00 room temp;
+  //      ke 0.897 = 90% reliability factor, Shigley Table 6-5).
+  //    LIMITS (stated, not hidden): torsional shear enters only as the steady design peak
+  //    (tauPinDesignMPa); its alternating part is neglected, and the live (RK4) stress history
+  //    is NOT cycle-counted - the Goodman cycle is the WOT design-envelope sweep.
+  //    mat.enduranceMPa is taken as the laboratory rotating-beam Se' for the alloy as tabulated.
+  const sigmaAltMPa = (sigMaxMPa - sigMinMPa) / 2;
+  const sigmaMeanMPa = (sigMaxMPa + sigMinMPa) / 2;
+  const kMarin = 0.80 * 0.85 * 1.00 * 1.00 * 0.897; // UNGRADED assumed factors; see comment above
+  const seCorrMPa = kMarin * mat.enduranceMPa;
+  const fatigueSF = (mat.utsMPa && mat.utsMPa > 0)
+    ? 1.0 / (sigmaAltMPa / seCorrMPa + Math.max(0, sigmaMeanMPa) / mat.utsMPa)
+    : null; // no published Sut on file for this alloy -> fatigue SF uncomputable, NOT silently Soderberg
+
+  return {
+    Kt_fillet,
+    peakGasForcekN: peakGasForceN / 1000,
+    designPinForcekN: designPinForceN / 1000,
+    sigmaBendMPa: sigmaBendDesignMPa,
+    tauPinMPa: tauPinDesignMPa,
+    tauMainMPa: tauMainDesignMPa,
+    peakShaftTorqueNm,
+    vonMisesPinMPa: vmPinDesignMPa,
+    vonMisesMainMPa: vmMainDesignMPa,
+    maxVonMisesMPa: peakDesignVmMPa,
+    liveMaxVmMPa,
+    perThrowVmMPa,
+    yieldSF,
+    fatigueSF,
+    sigmaAltMPa,
+    sigmaMeanMPa,
+    seCorrMPa,
+    sigMaxMPa,
+    sigMinMPa
+  };
+}
+
+// --- INLINED MODULE: crank_sim_engine.js ---
+/**
+ * crank_sim_engine.js — Unified Headless Crankshaft Engineering Simulator Class
+ * Ready to plug directly into Node.js, Web Workers, Three.js, or Engine Digital Twin loops.
+ */
+
+class CrankshaftEngineeringSimulator {
+  constructor(initialConfig = {}) {
+    this.cfg = { ...createDefaultConfig(), ...initialConfig };
+    this.rebuild(true);
+  }
+
+  rebuild(preserveTemperatures = false) {
+    const prevTemps = preserveTemperatures && this.thermNet ? this.thermNet.nodes.map(n => n.tempC) : null;
+    const prevRpm = this.dynState ? (this.dynState.omega[this.dynState.omega.length - 1] * 60) / (2 * Math.PI) : 900;
+
+    this.geom = buildCrankStations(this.cfg);
+    this.mb = computeMassAndBalance(this.cfg, this.geom);
+    this.tors = buildTorsionalModel(this.cfg, this.geom, this.mb);
+    this.thermNet = createThermalNetwork(this.cfg, this.geom, this.mb);
+
+    if (prevTemps && prevTemps.length === this.thermNet.nodes.length) {
+      this.thermNet.nodes.forEach((nd, i) => { nd.tempC = prevTemps[i]; });
+    }
+
+    const n = this.tors.nDof;
+    const initOmega = (prevRpm * 2 * Math.PI) / 60;
+    this.dynState = {
+      theta: new Float64Array(n),
+      omega: new Float64Array(n).fill(initOmega)
+    };
+
+    // Estimate peak cylinder pressure at WOT for design envelope
+    this.peakDesignBar = this._estimatePeakWiebeBar(1.0);
+    // Initialize steady telemetry snapshot
+    this.lastTelemetry = this._evaluateInstantTelemetry(0, { throttle: 0.35 }, { subSteps: 0, dtSubUs: 0, relTwistDeg: new Array(n).fill(0), linkTorquesNm: new Array(n - 1).fill(0) });
+    return this.lastTelemetry;
+  }
+
+  updateConfig(partialConfig, preserveTemperatures = true) {
+    Object.assign(this.cfg, partialConfig);
+    return this.rebuild(preserveTemperatures);
+  }
+
+  setColdStart() {
+    this.thermNet.nodes.forEach(nd => { nd.tempC = this.cfg.ambientTemp; });
+    this.thermNet.elapsedThermalSec = 0;
+    return this.step(0, { throttle: 0.35, loadTorqueNm: 0 });
+  }
+
+  solveThermalEquilibrium(rpmOverride = null) {
+    const rpm = rpmOverride ?? this.cfg.opRpm;
+    const omega = (rpm * 2 * Math.PI) / 60;
+    // Cycle-averaged bearing loads over 720 deg: friction power is a
+    // cycle-averaged quantity, not the value at one crank angle.
+    // (Was: a single sample at theta = 0.25 rad.)
+    const nAvg = 24; // every 30 deg over one 720 deg cycle
+    const mainMags = new Array(this.geom.mains.length).fill(0);
+    const pinMags = new Array(this.geom.numThrows).fill(0);
+    for (let s = 0; s < nAvg; s++) {
+      const th = (s * 4 * Math.PI) / nAvg;
+      const loads = computeDynamicBearingLoads(this.cfg, this.geom, this.mb, th, omega, this._sampleWiebePressures(th, 0.8));
+      loads.mainLoads.forEach((l, i) => { mainMags[i] += l.mag / nAvg; });
+      this._groupPinLoadsByThrow(loads.pinForces).forEach((v, i) => { pinMags[i] += v / nAvg; });
+    }
+    for (let i = 0; i < mainMags.length; i++) mainMags[i] = Math.max(mainMags[i], 2500);
+    // Two fixed-point iterations so viscosity(T) and clearance(T) converge cleanly
+    for (let it = 0; it < 3; it++) {
+      this.lastThermal = stepThermalAndLubrication(this.cfg, this.geom, this.thermNet, omega, mainMags, pinMags, this.peakDesignBar, Infinity);
+    }
+    this.lastTelemetry = this._evaluateInstantTelemetry(0, { throttle: 0.35 }, { subSteps: 0, dtSubUs: 0, relTwistDeg: new Array(this.tors.nDof).fill(0), linkTorquesNm: new Array(this.tors.nDof - 1).fill(0) });
+    return this.lastTelemetry;
+  }
+
+  setSpeedRpm(rpm, angleDeg = null) {
+    const om = (rpm * 2 * Math.PI) / 60;
+    this.dynState.omega.fill(om);
+    if (angleDeg !== null) this.dynState.theta.fill((angleDeg * Math.PI) / 180);
+  }
+
+  /**
+   * Advance the coupled N-DOF Torsional RK4 + Transient Thermal + Ocvirk Lubrication + Dynamic Bearing Load + Live FEA simulator!
+   * @param {number} dtSec Simulation timestep in seconds (e.g., 0.001 to 0.016)
+   * @param {object} externalInputs {
+   *   cylinderPressuresPa?: Float64Array, // Optional external pressure: 721-pt 720-deg trace P(theta) in Pa (see parseExternalPressuresPa); legacy number[] = one constant pressure per cylinder
+   *   throttle?: number,            // 0..1 (used if cylinderPressuresPa is null)
+   *   loadTorqueNm?: number,        // External dyno / transmission torque on flywheel (N·m)
+   *   starterTorqueNm?: number,     // External starter torque on flywheel (N·m)
+   *   kinematicRpm?: number | null, // If non-null, locks RPM kinematically while still solving bearings/thermal/FEA
+   *   thermalTimeScale?: number     // Multiplier for thermal ODE dt (e.g. 1.0 real-time, 50.0 accelerated warm-up)
+   * }
+   */
+  step(dtSec, externalInputs = {}) {
+    const n = this.tors.nDof;
+    const prevLossW = this.lastThermal ? this.lastThermal.totalBearingLossW : 400;
+    const curOmega = Math.max(1.0, Math.abs(this.dynState.omega[n - 1]));
+    const viscousDragTorqueNm = prevLossW / curOmega;
+    // Reference speed for the viscous drag law in evalDerivatives: the torque
+    // above is the Ocvirk loss torque AT curOmega by construction (prevLossW /
+    // curOmega), so curOmega is its reference speed -- no new constant.
+    const viscousDragRefOmegaRadS = curOmega;
+
+    let rkInfo;
+    if (dtSec > 0) {
+      if (externalInputs.kinematicRpm != null) {
+        const wFix = (externalInputs.kinematicRpm * 2 * Math.PI) / 60;
+        for (let i = 0; i < n; i++) {
+          this.dynState.omega[i] = wFix;
+          this.dynState.theta[i] = (this.dynState.theta[i] + wFix * dtSec) % (4 * Math.PI);
+        }
+        rkInfo = { subSteps: 1, dtSubUs: dtSec * 1e6, relTwistDeg: new Array(n).fill(0), linkTorquesNm: new Array(n - 1).fill(0) };
+      } else {
+        rkInfo = stepTorsionalRK4(this.cfg, this.geom, this.mb, this.tors, this.dynState, dtSec, {
+          ...externalInputs,
+          viscousDragTorqueNm,
+          viscousDragRefOmegaRadS
+        });
+      }
+    } else {
+      rkInfo = { subSteps: 0, dtSubUs: 0, relTwistDeg: new Array(n).fill(0), linkTorquesNm: new Array(n - 1).fill(0) };
+    }
+
+    const thermalDt = dtSec > 0 ? dtSec * (externalInputs.thermalTimeScale || 1.0) : 0;
+    this.lastTelemetry = this._evaluateInstantTelemetry(thermalDt, externalInputs, rkInfo);
+    return this.lastTelemetry;
+  }
+
+  _estimatePeakWiebeBar(throttle = 1.0) {
+    let pMax = 1e5;
+    for (let deg = 0; deg <= 45; deg += 2) {
+      const p = computeWiebeCylinderPressurePa(deg, this.cfg, this.geom, throttle);
+      if (p > pMax) pMax = p;
+    }
+    return pMax * 1e-5;
+  }
+
+  _sampleWiebePressures(thetaRad, throttle = 0.35) {
+    const deg = (thetaRad * 180) / Math.PI;
+    return this.geom.cylinders.map((_, c) => {
+      const fireOff = this.geom.firingOffsets[c] || 0;
+      return computeWiebeCylinderPressurePa(deg - fireOff, this.cfg, this.geom, throttle);
+    });
+  }
+
+  _groupPinLoadsByThrow(pinForces) {
+    const sumFx = new Array(this.geom.numThrows).fill(0);
+    const sumFy = new Array(this.geom.numThrows).fill(0);
+    for (let i = 0; i < this.geom.cylinders.length; i++) {
+      const ti = this.geom.cylinders[i].throwIdx;
+      sumFx[ti] += pinForces[i].fx;
+      sumFy[ti] += pinForces[i].fy;
+    }
+    return sumFx.map((fx, ti) => Math.hypot(fx, sumFy[ti]));
+  }
+
+  _evaluateInstantTelemetry(thermalDtSec, inputs, rkInfo) {
+    const n = this.tors.nDof;
+    const flyTheta = this.dynState.theta[n - 1];
+    const flyOmega = this.dynState.omega[n - 1];
+    const liveRpm = (flyOmega * 60) / (2 * Math.PI);
+    const crankAngleDeg = (((flyTheta * 180) / Math.PI) % 720 + 720) % 720;
+
+    // External pressure: 721-pt 720-deg trace sampled per cylinder at the live
+    // flywheel angle minus that cylinder's firing offset (same convention as
+    // evalDerivatives / the Wiebe fallback); legacy constant-per-cylinder
+    // array still honoured; otherwise sample the internal Wiebe pressures.
+    const extP = inputs.cylinderPressuresPa;
+    let cylPressuresPa;
+    if (extP && extP.length === 721) {
+      cylPressuresPa = this.geom.cylinders.map((_, c) =>
+        samplePressureTracePa(extP, (flyTheta * 180) / Math.PI - (this.geom.firingOffsets[c] || 0)));
+    } else if (extP && extP.length === this.geom.cylinders.length) {
+      cylPressuresPa = Array.from(extP);
+    } else {
+      cylPressuresPa = this._sampleWiebePressures(flyTheta, inputs.throttle ?? 0.35);
+    }
+
+    const loads = computeDynamicBearingLoads(this.cfg, this.geom, this.mb, flyTheta, flyOmega, cylPressuresPa);
+    const mainMags = loads.mainLoads.map(l => l.mag);
+    const pinMagsByThrow = this._groupPinLoadsByThrow(loads.pinForces);
+
+    // Update transient thermal + Ocvirk lubrication
+    const peakBarNow = Math.max(this.peakDesignBar * (0.25 + 0.75 * (inputs.throttle ?? 0.35)), Math.max(...cylPressuresPa) * 1e-5);
+    if (thermalDtSec > 0 || !this.lastThermal) {
+      this.lastThermal = stepThermalAndLubrication(this.cfg, this.geom, this.thermNet, Math.max(flyOmega, 1.0), mainMags, pinMagsByThrow, peakBarNow, thermalDtSec > 0 ? thermalDtSec : 1e-6);
+    }
+
+    const fea = computeLiveAndPeakFEA(this.cfg, this.geom, pinMagsByThrow, rkInfo.linkTorquesNm, this.peakDesignBar, Math.max(flyOmega, (this.cfg.opRpm * 2 * Math.PI) / 60), this.mb.balance.mRecKg);
+
+    // Compute instantaneous total combustion + inertial shaft torque
+    const boreArea = Math.PI * 0.25 * Math.pow(this.cfg.boreDia * 1e-3, 2);
+    let instantGasTorqueNm = 0;
+    for (let c = 0; c < this.geom.cylinders.length; c++) {
+      const cyl = this.geom.cylinders[c];
+      const phi = flyTheta + ((cyl.pinAngleDeg - cyl.bankAngleDeg) * Math.PI) / 180;
+      const s = Math.sin(phi), co = Math.cos(phi);
+      const dxdp = this.geom.R_m * (s + (this.geom.lambda * s * co) / Math.sqrt(Math.max(0.05, 1 - this.geom.lambda ** 2 * s * s)));
+      instantGasTorqueNm += (cylPressuresPa[c] - 101325.0) * boreArea * dxdp;
+    }
+
+    return {
+      crankAngleDeg,
+      liveRpm,
+      omegaRadS: flyOmega,
+      cylinderPressuresBar: cylPressuresPa.map(p => p * 1e-5),
+      instantGasTorqueNm,
+      rk4: rkInfo,
+      loads,
+      thermal: this.lastThermal,
+      stress: fea,
+      torsional: this.tors,
+      massProps: this.mb.massProps,
+      balance: this.mb.balance
+    };
+  }
+
+  exportPhysicsJSON() {
+    const t = this.lastTelemetry;
+    return {
+      schema: 'crankshaft-true-engineering-simulator/v3',
+      units: { length:'mm', angle:'deg', mass:'kg', inertia:'kg*m^2', force:'N', torque:'N*m', stress:'MPa', temp:'C', film:'um', stiffness:'kN*m/rad' },
+      coordinateSystem: { rotationAxis:'Z', tdcAxis:'+Y', originMode:this.cfg.originMode },
+      config: { ...this.cfg },
+      geometry: {
+        layout: this.geom.layout, layoutName: this.geom.layoutName, variant: this.geom.variant,
+        cylinders: this.geom.cylinders.length, numThrows: this.geom.numThrows,
+        strokeMm: this.cfg.stroke, crankRadiusMm: this.geom.R, rlRatio: this.geom.lambda,
+        totalLengthMm: this.geom.totalLength, cylinderPitchMm: this.geom.cylPitch,
+        firingOffsetsDeg720: this.geom.firingOffsets,
+        mains: this.geom.mains, rodPins: this.geom.throws
+      },
+      material: MATERIALS[this.cfg.material],
+      massProperties: this.mb.massProps,
+      balanceAndShaking: {
+        bare: this.mb.balance.bare, withBobweight: this.mb.balance.withBobweight,
+        peakF1_N: this.mb.balance.peakF1, peakF2_N: this.mb.balance.peakF2, peakFNet_N: this.mb.balance.peakFNet,
+        peakM1_Nm: this.mb.balance.peakM1, peakM2_Nm: this.mb.balance.peakM2, peakMNet_Nm: this.mb.balance.peakMNet
+      },
+      torsionalModal: {
+        nDof: this.tors.nDof, Kt_throw_kNmRad: this.tors.Kt_throw_kNmRad,
+        fn1Hz: this.tors.fn1Hz, fn2Hz: this.tors.fn2Hz,
+        critRpmMajor: this.tors.critRpmMajor, critRpmHalf: this.tors.critRpmHalf,
+        mode1Norm: this.tors.mode1Norm, I_base: this.tors.I_base, K_links: this.tors.K_links, C_links: this.tors.C_links
+      },
+      thermalAndOcvirk: {
+        elapsedThermalSec: t.thermal.elapsedThermalSec,
+        minTempC: t.thermal.minTempC, meanTempC: t.thermal.meanTempC, maxTempC: t.thermal.maxTempC,
+        axialGrowthMm: t.thermal.totalAxialGrowthMm, hotMainClearanceUm: t.thermal.hotMainClearanceUm,
+        minOilFilmUm: t.thermal.minOilFilmUm, totalBearingLossW: t.thermal.totalBearingLossW,
+        nodes: t.thermal.nodes.map(nd => ({ label: nd.label, zMm: nd.zCenter, tempC: nd.tempC, hMinUm: nd.hMinUm, hotClrUm: nd.hotClearanceUm, Q_genW: nd.Q_gen }))
+      },
+      structuralFEA: t.stress
+    };
+  }
+
+  exportCadQueryScript(slug) { return generateCadQueryScript(this.cfg, this.geom, slug); }
+  exportOpenSCADScript() { return generateOpenSCADScript(this.cfg, this.geom); }
+}
+
+/* ============================================================================
+ * UI & THREE.JS VIEWPORT ADAPTER (Completely Decoupled from Headless Physics)
+ * ========================================================================== */
+const ui = {
+  simMode: 'rk4', throttle: 40, dynoLoad: 90, timeScale: 0.06, thermalScale: 40,
+  running: false, renderMode: 'metal', wireframe: false,
+  showVectors: true, showTwist: true, showScope: true, scopeTab: 'torque',
+  useExtPressure: false, extPressureStr: '120, 1.2, 8.5, 1.1',
+  glbScale: 0.001, meshQuality: 40
+};
+
+// Instantiate Headless True Engineering Simulator Engine
+const sim = new CrankshaftEngineeringSimulator();
+sim.solveThermalEquilibrium(sim.cfg.opRpm); // Start warmed-up (user can click Cold Start 20°C anytime!)
+
+// Expose simulator globally for developer console / external integration testing!
+window.crankSimulator = sim;
+
+// Bearing load orbit ring buffer (stores last 180 main-bearing force vectors for Main #2 / center main)
+const orbitHistory = [];
+const MAX_ORBIT_PTS = 180;
+
+// --- THREE.JS SCENE ---
+const container = document.getElementById('viewport');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 9000);
+camera.position.set(350, 220, 420);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.domElement.classList.add('three-canvas');
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.07; controls.minDistance = 40; controls.maxDistance = 3800;
+
+scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95));
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.2); keyLight.position.set(350, 480, 320); scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0x93c5fd, 1.1); fillLight.position.set(-400, 180, -250); scene.add(fillLight);
+const rimLight = new THREE.DirectionalLight(0xfde68a, 0.9); rimLight.position.set(0, -320, -380); scene.add(rimLight);
+
+const gridHelper = new THREE.GridHelper(1200, 24, 0x334155, 0x1e293b);
+gridHelper.position.y = -130; scene.add(gridHelper);
+
+const axesGroup = new THREE.Group();
+axesGroup.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(), 110, 0xef4444, 14, 6));
+axesGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0,1,0), new THREE.Vector3(), 110, 0x22c55e, 14, 6));
+axesGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0,0,1), new THREE.Vector3(), 110, 0x38bdf8, 14, 6));
+const pivotDot = new THREE.Mesh(new THREE.SphereGeometry(4, 14, 14), new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false }));
+pivotDot.renderOrder = 999; axesGroup.add(pivotDot); scene.add(axesGroup);
+
+const crankRoot = new THREE.Group();
+crankRoot.name = 'Crankshaft_Assembly';
+scene.add(crankRoot);
+
+const vectorGroup = new THREE.Group();
+scene.add(vectorGroup);
+const netShakeArrow = new THREE.ArrowHelper(new THREE.Vector3(0,1,0), new THREE.Vector3(), 50, 0xef4444, 16, 9);
+vectorGroup.add(netShakeArrow);
+let mainBrgArrows = [];
+
+let meshRegistry = []; // { mesh, zCenter, kind, isJournal, mainIdx, throwIdx, dofIdx, baseRotZ }
+
+function scientificColor(t) {
+  const x = clamp(t, 0, 1);
+  const stops = [[0.00,29,78,216],[0.25,6,182,212],[0.50,34,197,94],[0.75,234,179,8],[1.00,239,68,68]];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [t0,r0,g0,b0] = stops[i], [t1,r1,g1,b1] = stops[i+1];
+    if (x <= t1) {
+      const f = (x - t0) / (t1 - t0);
+      return new THREE.Color((r0+(r1-r0)*f)/255, (g0+(g1-g0)*f)/255, (b0+(b1-b0)*f)/255);
+    }
+  }
+  return new THREE.Color(0xef4444);
+}
+
+function disposeGroup(group) {
+  while (group.children.length > 0) {
+    const ch = group.children[0];
+    group.remove(ch);
+    ch.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) { if (Array.isArray(o.material)) o.material.forEach(m => m.dispose()); else o.material.dispose(); }
+    });
+  }
+}
+
+function createJournalGeometry(dia, width, filletR, segs, hollowInnerDia = 0) {
+  const r = dia * 0.5, f = Math.min(filletR, width * 0.14, r * 0.15), hw = width * 0.5;
+  if (hollowInnerDia > 2 && hollowInnerDia < dia - 4) {
+    const shape = new THREE.Shape(); shape.absarc(0, 0, r, 0, Math.PI * 2, false);
+    const hole = new THREE.Path(); hole.absarc(0, 0, hollowInnerDia * 0.5, 0, Math.PI * 2, true); shape.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: f > 0.2, bevelThickness: f*0.5, bevelSize: f*0.4, bevelSegments: 2, curveSegments: segs });
+    geo.translate(0, 0, -hw); return geo;
+  }
+  const pts = [new THREE.Vector2(0,-hw), new THREE.Vector2(r+f*0.5,-hw), new THREE.Vector2(r,-hw+f), new THREE.Vector2(r,hw-f), new THREE.Vector2(r+f*0.5,hw), new THREE.Vector2(0,hw)];
+  const geo = new THREE.LatheGeometry(pts, segs); geo.rotateX(Math.PI * 0.5); return geo;
+}
+
+function makeFreshMaterial(isJournal) {
+  const m = MATERIALS[sim.cfg.material];
+  const isXray = ui.renderMode === 'xray';
+  return new THREE.MeshStandardMaterial({
+    color: isJournal ? m.color : new THREE.Color(m.color).multiplyScalar(0.76),
+    metalness: isJournal ? Math.min(0.95, m.metalness + 0.08) : Math.max(0.55, m.metalness - 0.12),
+    roughness: isJournal ? Math.max(0.08, m.roughness - 0.12) : Math.min(0.68, m.roughness + 0.26),
+    wireframe: ui.wireframe, transparent: isXray, opacity: isXray ? 0.24 : 1.0, depthWrite: !isXray
+  });
+}
+
+/**
+ * Fast 60 FPS Live Heatmap Material Color Updater (Zero Geometry Rebuilds!)
+ */
+function applyLiveShading(tel) {
+  const matInfo = MATERIALS[sim.cfg.material];
+  const th = tel.thermal, st = tel.stress;
+  const tMin = Math.min(sim.cfg.ambientTemp, th.minTempC - 2);
+  const tMax = Math.max(sim.cfg.oilTemp + 35, th.maxTempC + 2);
+  const sMax = matInfo.yieldMPa * 0.72;
+
+  for (const item of meshRegistry) {
+    const mat = item.mesh.material;
+    if (ui.renderMode === 'thermal') {
+      const T = sampleTempAtZ(th.nodes, item.zCenter);
+      mat.color.copy(scientificColor((T - tMin) / Math.max(5, tMax - tMin)));
+      mat.metalness = 0.25; mat.roughness = 0.45;
+    } else if (ui.renderMode === 'stress') {
+      let vm = st.vonMisesMainMPa * 0.35;
+      if (item.kind === 'pin' && item.throwIdx >= 0) vm = Math.max(st.perThrowVmMPa[item.throwIdx] || 0, st.vonMisesPinMPa * 0.45);
+      else if (item.kind === 'web' && item.throwIdx >= 0) vm = (st.perThrowVmMPa[item.throwIdx] || st.vonMisesPinMPa) * 0.72;
+      else if (item.kind === 'main') vm = st.vonMisesMainMPa * (0.35 + 0.65 * (item.mainIdx / Math.max(1, sim.geom.numThrows)));
+      mat.color.copy(scientificColor(vm / sMax));
+      mat.metalness = 0.22; mat.roughness = 0.48;
+    } else if (ui.renderMode === 'oil') {
+      if (item.kind === 'main') {
+        const hUm = th.mainFilmUm[item.mainIdx] ?? 10;
+        // Invert scale: RED = thin dangerous film (<=2 um), BLUE/GREEN = healthy thick film (>=14 um)
+        mat.color.copy(scientificColor(1.0 - clamp((hUm - 1.5) / 14.0, 0, 1)));
+        mat.metalness = 0.2; mat.roughness = 0.4;
+      } else if (item.kind === 'pin') {
+        const hUm = th.pinFilmUm[item.throwIdx] ?? 10;
+        mat.color.copy(scientificColor(1.0 - clamp((hUm - 1.5) / 14.0, 0, 1)));
+        mat.metalness = 0.2; mat.roughness = 0.4;
+      } else {
+        mat.color.setHex(0x283548); mat.metalness = 0.5; mat.roughness = 0.6;
+      }
+    }
+  }
+
+  // Update Heatmap Legend
+  const leg = document.getElementById('heatmapLegend');
+  if (ui.renderMode === 'thermal') {
+    leg.classList.add('show');
+    document.getElementById('hmTitle').textContent = `THERMAL T(t) (${th.elapsedThermalSec.toFixed(0)}s)`;
+    document.getElementById('hmMin').textContent = `${tMin.toFixed(0)}°C`;
+    document.getElementById('hmMid').textContent = `${((tMin+tMax)*0.5).toFixed(0)}°C`;
+    document.getElementById('hmMax').textContent = `${tMax.toFixed(0)}°C`;
+  } else if (ui.renderMode === 'stress') {
+    leg.classList.add('show');
+    document.getElementById('hmTitle').textContent = 'LIVE VON MISES (MPa)';
+    document.getElementById('hmMin').textContent = '0';
+    document.getElementById('hmMid').textContent = `${(sMax*0.5).toFixed(0)}`;
+    document.getElementById('hmMax').textContent = `${sMax.toFixed(0)}+`;
+  } else if (ui.renderMode === 'oil') {
+    leg.classList.add('show');
+    document.getElementById('hmTitle').textContent = 'OCVIRK OIL FILM h_min';
+    document.getElementById('hmMin').textContent = '15µm OK';
+    document.getElementById('hmMid').textContent = '7µm';
+    document.getElementById('hmMax').textContent = '<2µm RISK';
+  } else {
+    leg.classList.remove('show');
+  }
+}
+
+function buildCrankshaft3D() {
+  disposeGroup(crankRoot);
+  meshRegistry = [];
+  const cfg = sim.cfg, geom = sim.geom, segs = parseInt(ui.meshQuality, 10) || 40;
+  const isXray = ui.renderMode === 'xray';
+  const oilMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: isXray ? 0.85 : 0.25, roughness: 0.3, metalness: 0.2 });
+  const darkHoleMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, metalness: 0.2 });
+
+  function reg(mesh, zCenter, kind, isJournal, dofIdx, baseRotZ = 0, mainIdx = -1, throwIdx = -1) {
+    crankRoot.add(mesh);
+    meshRegistry.push({ mesh, zCenter, kind, isJournal, dofIdx, baseRotZ, mainIdx, throwIdx });
+  }
+
+  // Front Snout & Shoulder -> DOF 0 (Damper)
+  const zSnout = (geom.frontSnout.z0 + geom.frontSnout.z1) * 0.5;
+  const snoutGeo = new THREE.CylinderGeometry(geom.frontSnout.dia*0.5, geom.frontSnout.dia*0.5, geom.frontSnout.len, segs);
+  snoutGeo.rotateX(Math.PI * 0.5);
+  const snoutMesh = new THREE.Mesh(snoutGeo, makeFreshMaterial(true));
+  snoutMesh.name = 'Front_Snout'; snoutMesh.position.z = zSnout;
+  reg(snoutMesh, zSnout, 'end', true, 0);
+
+  if (cfg.snoutKeyway === 1) {
+    const kW = Math.max(3, geom.frontSnout.dia*0.18), kH = Math.max(2.5, geom.frontSnout.dia*0.12);
+    const kMesh = new THREE.Mesh(new THREE.BoxGeometry(kW, kH, geom.frontSnout.len*0.65), makeFreshMaterial(false));
+    kMesh.name = 'Front_Snout_Key'; kMesh.position.set(0, geom.frontSnout.dia*0.5 + kH*0.2, geom.frontSnout.z0 + geom.frontSnout.len*0.48);
+    reg(kMesh, zSnout, 'end', false, 0);
+  }
+
+  const zSh = (geom.frontShoulder.z0 + geom.frontShoulder.z1) * 0.5;
+  const shGeo = new THREE.CylinderGeometry(geom.frontShoulder.dia*0.5, geom.frontShoulder.dia*0.5, geom.frontShoulder.len, segs);
+  shGeo.rotateX(Math.PI * 0.5);
+  const shMesh = new THREE.Mesh(shGeo, makeFreshMaterial(false));
+  shMesh.name = 'Front_Timing_Shoulder'; shMesh.position.z = zSh;
+  reg(shMesh, zSh, 'end', false, 0);
+
+  // Main Journals
+  const mainGeo = createJournalGeometry(cfg.mainDia, cfg.mainWidth, cfg.bevel, segs, 0);
+  for (const m of geom.mains) {
+    const dof = Math.min(sim.tors.nDof - 1, m.index + 1);
+    const mesh = new THREE.Mesh(mainGeo, makeFreshMaterial(true));
+    mesh.name = `Main_Journal_${m.index + 1}`; mesh.position.z = m.zCenter;
+    reg(mesh, m.zCenter, 'main', true, dof, 0, m.index, -1);
+    if (cfg.showOil) {
+      const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, cfg.mainDia + 0.6, 10), isXray ? oilMat : darkHoleMat);
+      pMesh.position.z = m.zCenter; crankRoot.add(pMesh);
+    }
+  }
+
+  // Rod Journals (Crankpins)
+  const hollowDia = cfg.rodDia * (cfg.hollowPct / 100);
+  for (const t of geom.throws) {
+    const pinGeo = createJournalGeometry(t.dia, t.width, cfg.bevel, segs, hollowDia);
+    const pinMesh = new THREE.Mesh(pinGeo, makeFreshMaterial(true));
+    pinMesh.name = `Rod_Journal_T${t.index + 1}${t.sub ? '_B' : ''}`;
+    const rad = (t.angleDeg * Math.PI) / 180;
+    const px = geom.R * Math.sin(rad), py = geom.R * Math.cos(rad);
+    pinMesh.position.set(px, py, t.zCenter);
+    reg(pinMesh, t.zCenter, 'pin', true, t.index + 1, 0, -1, t.index);
+
+    if (cfg.showOil) {
+      const mainRef = geom.mains[t.index];
+      const pS = new THREE.Vector3(0, 0, mainRef.zCenter), pE = new THREE.Vector3(px, py, t.zCenter);
+      const dir = new THREE.Vector3().subVectors(pE, pS);
+      if (dir.length() > 1) {
+        const gMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, dir.length(), 10), oilMat);
+        gMesh.name = `Oil_Gallery_T${t.index + 1}`;
+        gMesh.position.copy(pS).addScaledVector(dir, 0.5);
+        gMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        crankRoot.add(gMesh);
+      }
+    }
+  }
+
+  // Crank Webs & Counterweights
+  const wSegs = Math.max(14, Math.floor(segs * 0.65));
+  for (let i = 0; i < geom.webs.length; i++) {
+    const w = geom.webs[i];
+    const pts = generateWebPoints(geom.R, cfg.mainDia, cfg.rodDia, w.hasCW, cfg.cwRadius, cfg.cwArc, cfg.webWidth, cfg.pinMargin, cfg.cwStyle, cfg.cwPhase, wSegs);
+    const shape = new THREE.Shape(); shape.moveTo(pts[0][0], pts[0][1]);
+    for (let k = 1; k < pts.length; k++) shape.lineTo(pts[k][0], pts[k][1]); shape.closePath();
+    const bSz = cfg.cwStyle === 'knife' ? Math.min(w.thick*0.34, Math.max(cfg.bevel*1.9, 3.0)) : Math.min(cfg.bevel, w.thick*0.25);
+    const bTh = cfg.cwStyle === 'knife' ? Math.min(w.thick*0.36, Math.max(cfg.bevel*2.0, 3.2)) : Math.min(cfg.bevel, w.thick*0.25);
+    const depth = Math.max(1.0, w.thick - bTh * 2);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bSz > 0.15, bevelThickness: bTh, bevelSize: bSz, bevelSegments: cfg.cwStyle === 'knife' ? 3 : 2, curveSegments: 1 });
+    geo.translate(0, 0, -depth * 0.5);
+    const mesh = new THREE.Mesh(geo, makeFreshMaterial(false));
+    mesh.name = `Crank_Web_${i + 1}${w.hasCW ? '_CW' : ''}`;
+    mesh.position.z = w.zCenter;
+    const baseRotZ = -(w.angleDeg * Math.PI) / 180;
+    mesh.rotation.z = baseRotZ;
+    reg(mesh, w.zCenter, 'web', false, w.throwIndex + 1, baseRotZ, -1, w.throwIndex);
+  }
+
+  // Split-Pin Flying Bridges
+  for (let i = 0; i < geom.splitBridges.length; i++) {
+    const sb = geom.splitBridges[i];
+    const pts = generateSplitBridgePoints(geom.R, (sb.angleADeg*Math.PI)/180, (sb.angleBDeg*Math.PI)/180, cfg.rodDia, cfg.mainDia, cfg.pinMargin, 24);
+    const shape = new THREE.Shape(); shape.moveTo(pts[0][0], pts[0][1]);
+    for (let k = 1; k < pts.length; k++) shape.lineTo(pts[k][0], pts[k][1]); shape.closePath();
+    const bvl = Math.min(cfg.bevel*0.7, sb.thick*0.2), depth = Math.max(1.0, sb.thick - bvl*2);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bvl > 0.15, bevelThickness: bvl, bevelSize: bvl, bevelSegments: 2 });
+    geo.translate(0, 0, -depth * 0.5);
+    const mesh = new THREE.Mesh(geo, makeFreshMaterial(false));
+    mesh.name = `Split_Pin_Bridge_${i + 1}`; mesh.position.z = sb.zCenter;
+    reg(mesh, sb.zCenter, 'web', false, sb.throwIndex + 1, 0, -1, sb.throwIndex);
+  }
+
+  // Rear Seal & Flywheel Flange -> Last DOF (Flywheel)
+  const lastDof = sim.tors.nDof - 1;
+  const zSeal = (geom.rearSeal.z0 + geom.rearSeal.z1) * 0.5;
+  const sealGeo = new THREE.CylinderGeometry(geom.rearSeal.dia*0.5, geom.rearSeal.dia*0.5, geom.rearSeal.len, segs);
+  sealGeo.rotateX(Math.PI * 0.5);
+  const sealMesh = new THREE.Mesh(sealGeo, makeFreshMaterial(true));
+  sealMesh.name = 'Rear_Oil_Seal_Journal'; sealMesh.position.z = zSeal;
+  reg(sealMesh, zSeal, 'end', true, lastDof);
+
+  const zFlange = (geom.rearFlange.z0 + geom.rearFlange.z1) * 0.5;
+  const flR = geom.rearFlange.dia * 0.5;
+  const flShape = new THREE.Shape(); flShape.absarc(0, 0, flR, 0, Math.PI * 2, false);
+  const pilotR = Math.min(flR * 0.28, cfg.mainDia * 0.24, 15);
+  if (pilotR > 4) { const h = new THREE.Path(); h.absarc(0, 0, pilotR, 0, Math.PI*2, true); flShape.holes.push(h); }
+  const nB = parseInt(cfg.flangeBolts, 10) || 6, pcdR = flR * 0.72, bR = clamp(flR * 0.085, 3.2, 7.5);
+  if (pcdR - bR > pilotR + 2.5) {
+    for (let b = 0; b < nB; b++) { const a = (2*Math.PI*b)/nB; const h = new THREE.Path(); h.absarc(pcdR*Math.cos(a), pcdR*Math.sin(a), bR, 0, Math.PI*2, true); flShape.holes.push(h); }
+  }
+  const flB = Math.min(1.5, geom.rearFlange.len*0.15), flD = Math.max(2, geom.rearFlange.len - flB*2);
+  const flGeo = new THREE.ExtrudeGeometry(flShape, { depth: flD, bevelEnabled: flB>0.1, bevelThickness: flB, bevelSize: flB*0.8, bevelSegments: 2, curveSegments: segs });
+  flGeo.translate(0, 0, -flD * 0.5);
+  const flMesh = new THREE.Mesh(flGeo, makeFreshMaterial(false));
+  flMesh.name = 'Rear_Flywheel_Flange'; flMesh.position.z = zFlange;
+  reg(flMesh, zFlange, 'end', false, lastDof);
+
+  // Rebuild 3D Main Bearing Reaction Force Arrows
+  mainBrgArrows.forEach(a => vectorGroup.remove(a));
+  mainBrgArrows = [];
+  for (let i = 0; i < geom.mains.length; i++) {
+    const arr = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, geom.mains[i].zCenter), 40, 0x38bdf8, 12, 6);
+    vectorGroup.add(arr);
+    mainBrgArrows.push(arr);
+  }
+
+  const maxSweep = Math.max(geom.R + cfg.rodDia*0.5 + cfg.pinMargin, cfg.cwRadius, cfg.flangeDia*0.5);
+  gridHelper.position.y = -(maxSweep + 35);
+  orbitHistory.length = 0;
+
+  applyLiveShading(sim.lastTelemetry);
+  updateVectors3D(sim.lastTelemetry);
+  updateUI(sim.lastTelemetry);
+  drawScope(sim.lastTelemetry);
+}
+
+function updateVectors3D(tel) {
+  vectorGroup.visible = ui.showVectors;
+  if (!ui.showVectors) return;
+  for (let i = 0; i < tel.loads.mainLoads.length; i++) {
+    const ml = tel.loads.mainLoads[i];
+    const arr = mainBrgArrows[i];
+    if (!arr) continue;
+    arr.position.set(0, 0, sim.geom.mains[i].zCenter);
+    if (ml.mag > 30) {
+      arr.visible = true;
+      arr.setDirection(new THREE.Vector3(ml.fx / ml.mag, ml.fy / ml.mag, 0));
+      const len = clamp(ml.mag / 450, 14, 105);
+      arr.setLength(len, Math.min(14, len * 0.28), 6);
+    } else arr.visible = false;
+  }
+  const ns = tel.loads.netShake;
+  netShakeArrow.position.set(0, 0, sim.geom.zGeoMid);
+  if (ns.mag > 30) {
+    netShakeArrow.visible = true;
+    netShakeArrow.setDirection(new THREE.Vector3(ns.fx / ns.mag, ns.fy / ns.mag, 0));
+    const len = clamp(ns.mag / 350, 18, 145);
+    netShakeArrow.setLength(len, 18, 9);
+  } else netShakeArrow.visible = false;
+}
+
+/* ============================================================================
+ * 5-MODE LIVE ENGINEERING OSCILLOSCOPE (P-θ/Tq, Brg Orbit, RK4 Twist, Temp, Shake)
+ * ========================================================================== */
+const scopeCanvas = document.getElementById('scopeCanvas');
+const sctx = scopeCanvas.getContext('2d');
+
+function drawScope(tel) {
+  if (!ui.showScope || !tel) return;
+  const W = scopeCanvas.width, H = scopeCanvas.height;
+  sctx.clearRect(0, 0, W, H);
+  sctx.strokeStyle = '#162234'; sctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 32) { sctx.beginPath(); sctx.moveTo(x,0); sctx.lineTo(x,H); sctx.stroke(); }
+  for (let y = 0; y <= H; y += 26) { sctx.beginPath(); sctx.moveTo(0,y); sctx.lineTo(W,y); sctx.stroke(); }
+  sctx.font = 'bold 9.5px ui-monospace, monospace';
+
+  if (ui.scopeTab === 'torque') {
+    const pArr = [], tqArr = [];
+    const boreArea = Math.PI * 0.25 * Math.pow(sim.cfg.boreDia * 1e-3, 2);
+    const thr = ui.throttle / 100;
+    let pMax = 10, tqMin = 0, tqMax = 50;
+    for (let k = 0; k <= 72; k++) {
+      const deg = k * 10;
+      const p1 = computeWiebeCylinderPressurePa(deg, sim.cfg, sim.geom, thr) * 1e-5;
+      pArr.push(p1); if (p1 > pMax) pMax = p1;
+      let tq = 0;
+      for (let c = 0; c < sim.geom.cylinders.length; c++) {
+        const cyl = sim.geom.cylinders[c];
+        const pc = computeWiebeCylinderPressurePa(deg - (sim.geom.firingOffsets[c] || 0), sim.cfg, sim.geom, thr);
+        const phi = ((deg + cyl.pinAngleDeg - cyl.bankAngleDeg) * Math.PI) / 180;
+        const s = Math.sin(phi), co = Math.cos(phi);
+        const lever = sim.geom.R_m * (s + (sim.geom.lambda*s*co)/Math.sqrt(Math.max(0.05, 1 - sim.geom.lambda**2*s*s)));
+        tq += (pc - 101325) * boreArea * lever;
+      }
+      tqArr.push(tq); if (tq < tqMin) tqMin = tq; if (tq > tqMax) tqMax = tq;
+    }
+    const yP = v => H - 12 - (v / (pMax * 1.15)) * (H - 28);
+    const yT = v => H - 12 - ((v - tqMin + 20) / Math.max(40, tqMax - tqMin + 40)) * (H - 28);
+
+    // Cylinder 1 Pressure trace (orange)
+    sctx.strokeStyle = '#f97316'; sctx.lineWidth = 1.6; sctx.beginPath();
+    pArr.forEach((v, i) => { const x = (i/72)*W; i===0 ? sctx.moveTo(x, yP(v)) : sctx.lineTo(x, yP(v)); }); sctx.stroke();
+    // Total Gas Torque trace (cyan)
+    sctx.strokeStyle = '#38bdf8'; sctx.lineWidth = 2.0; sctx.beginPath();
+    tqArr.forEach((v, i) => { const x = (i/72)*W; i===0 ? sctx.moveTo(x, yT(v)) : sctx.lineTo(x, yT(v)); }); sctx.stroke();
+
+    const cx = ((tel.crankAngleDeg % 720) / 720) * W;
+    sctx.strokeStyle = '#facc15'; sctx.lineWidth = 1.4; sctx.beginPath(); sctx.moveTo(cx,0); sctx.lineTo(cx,H); sctx.stroke();
+    sctx.fillStyle = '#fdba74'; sctx.fillText(`P1max:${pMax.toFixed(0)}bar`, 6, 11);
+    sctx.fillStyle = '#7dd3fc'; sctx.fillText(`Tq:${tel.instantGasTorqueNm.toFixed(0)}Nm`, 112, 11);
+    sctx.fillStyle = '#fef08a'; sctx.fillText(`θ:${tel.crankAngleDeg.toFixed(0)}°`, 212, 11);
+  } else if (ui.scopeTab === 'orbit') {
+    // Polar Bearing Load Orbit Diagram for center-most Main Bearing!
+    const mIdx = Math.min(tel.loads.mainLoads.length - 1, Math.max(0, Math.floor(tel.loads.mainLoads.length / 2)));
+    const cx = W * 0.5, cy = H * 0.54, Rvis = Math.min(W, H) * 0.39;
+    let maxMag = 5000;
+    for (const pt of orbitHistory) maxMag = Math.max(maxMag, Math.hypot(pt.fx, pt.fy));
+    maxMag = Math.max(maxMag, tel.loads.mainLoads[mIdx].mag) * 1.15;
+
+    // Polar rings
+    sctx.strokeStyle = '#1f2f46';
+    [0.33, 0.66, 1.0].forEach(f => { sctx.beginPath(); sctx.arc(cx, cy, Rvis*f, 0, Math.PI*2); sctx.stroke(); });
+    sctx.beginPath(); sctx.moveTo(cx-Rvis, cy); sctx.lineTo(cx+Rvis, cy); sctx.moveTo(cx, cy-Rvis); sctx.lineTo(cx, cy+Rvis); sctx.stroke();
+
+    // Orbit locus trace
+    if (orbitHistory.length > 1) {
+      sctx.strokeStyle = '#38bdf8'; sctx.lineWidth = 1.7; sctx.beginPath();
+      orbitHistory.forEach((pt, i) => {
+        const px = cx + (pt.fx / maxMag) * Rvis, py = cy - (pt.fy / maxMag) * Rvis;
+        i === 0 ? sctx.moveTo(px, py) : sctx.lineTo(px, py);
+      });
+      sctx.stroke();
+    }
+    const cur = tel.loads.mainLoads[mIdx];
+    const px = cx + (cur.fx / maxMag) * Rvis, py = cy - (cur.fy / maxMag) * Rvis;
+    sctx.strokeStyle = '#facc15'; sctx.lineWidth = 2; sctx.beginPath(); sctx.moveTo(cx, cy); sctx.lineTo(px, py); sctx.stroke();
+    sctx.fillStyle = '#ef4444'; sctx.beginPath(); sctx.arc(px, py, 3.2, 0, Math.PI*2); sctx.fill();
+
+    sctx.fillStyle = '#e2e8f0';
+    sctx.fillText(`Main #${mIdx+1} Polar Orbit | F=${(cur.mag/1000).toFixed(1)} kN (Scale ${(maxMag/1000).toFixed(0)} kN)`, 6, 11);
+  } else if (ui.scopeTab === 'twist') {
+    const mode1 = tel.torsional.mode1Norm;
+    const liveTw = tel.rk4.relTwistDeg;
+    const midY = H * 0.56;
+    sctx.strokeStyle = '#334155'; sctx.beginPath(); sctx.moveTo(0, midY); sctx.lineTo(W, midY); sctx.stroke();
+
+    // Theoretical Mode 1 eigen-shape (dashed green)
+    sctx.setLineDash([4, 3]); sctx.strokeStyle = '#22c55e'; sctx.lineWidth = 1.5; sctx.beginPath();
+    mode1.forEach((v, i) => {
+      const x = 16 + (i / Math.max(1, mode1.length - 1)) * (W - 32), y = midY - v * (H * 0.32);
+      i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
+    });
+    sctx.stroke(); sctx.setLineDash([]);
+
+    // Live RK4 Elastic Twist (solid bright cyan)
+    const maxTw = Math.max(0.15, ...liveTw.map(Math.abs));
+    sctx.strokeStyle = '#38bdf8'; sctx.lineWidth = 2.2; sctx.beginPath();
+    liveTw.forEach((v, i) => {
+      const x = 16 + (i / Math.max(1, liveTw.length - 1)) * (W - 32), y = midY - (v / maxTw) * (H * 0.34);
+      i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
+    });
+    sctx.stroke();
+    liveTw.forEach((v, i) => {
+      const x = 16 + (i / Math.max(1, liveTw.length - 1)) * (W - 32), y = midY - (v / maxTw) * (H * 0.34);
+      sctx.fillStyle = i === 0 ? '#facc15' : '#38bdf8'; sctx.beginPath(); sctx.arc(x, y, 3, 0, Math.PI*2); sctx.fill();
+    });
+    sctx.fillStyle = '#7dd3fc';
+    sctx.fillText(`Live RK4 Twist Damper:${liveTw[0].toFixed(3)}° | Mode1:${tel.torsional.fn1Hz.toFixed(0)}Hz`, 6, 11);
+  } else if (ui.scopeTab === 'thermal') {
+    const nodes = tel.thermal.nodes;
+    const tMin = Math.min(sim.cfg.ambientTemp - 2, tel.thermal.minTempC - 5);
+    const tMax = Math.max(sim.cfg.oilTemp + 28, tel.thermal.maxTempC + 5);
+    const yOf = t => H - 14 - ((t - tMin) / Math.max(5, tMax - tMin)) * (H - 30);
+
+    sctx.setLineDash([4, 4]); sctx.strokeStyle = '#38bdf8';
+    const yOil = yOf(sim.cfg.oilTemp); sctx.beginPath(); sctx.moveTo(0, yOil); sctx.lineTo(W, yOil); sctx.stroke(); sctx.setLineDash([]);
+
+    sctx.strokeStyle = '#f97316'; sctx.lineWidth = 2.2; sctx.beginPath();
+    nodes.forEach((nd, i) => {
+      const x = 14 + (i / Math.max(1, nodes.length - 1)) * (W - 28), y = yOf(nd.tempC);
+      i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
+    });
+    sctx.stroke();
+    nodes.forEach((nd, i) => {
+      const x = 14 + (i / Math.max(1, nodes.length - 1)) * (W - 28), y = yOf(nd.tempC);
+      sctx.fillStyle = '#fbbf24'; sctx.beginPath(); sctx.arc(x, y, 2.8, 0, Math.PI*2); sctx.fill();
+    });
+    sctx.fillStyle = '#fdba74';
+    sctx.fillText(`T(z, t=${tel.thermal.elapsedThermalSec.toFixed(0)}s): ${tel.thermal.minTempC.toFixed(1)}–${tel.thermal.maxTempC.toFixed(1)}°C`, 6, 11);
+  } else if (ui.scopeTab === 'shake') {
+    const arr = tel.balance.shakeCurveN;
+    const maxV = Math.max(100, ...arr) * 1.15;
+    const yOf = v => H - 14 - (v / maxV) * (H - 28);
+    sctx.strokeStyle = '#f87171'; sctx.lineWidth = 2; sctx.beginPath();
+    arr.forEach((v, i) => { const x = (i/(arr.length-1))*W; i===0 ? sctx.moveTo(x,yOf(v)) : sctx.lineTo(x,yOf(v)); }); sctx.stroke();
+    const cx = ((tel.crankAngleDeg % 360) / 360) * W;
+    sctx.strokeStyle = '#facc15'; sctx.lineWidth = 1.4; sctx.beginPath(); sctx.moveTo(cx,0); sctx.lineTo(cx,H); sctx.stroke();
+    sctx.fillStyle = '#fca5a5';
+    sctx.fillText(`Net Shaking Force @${sim.cfg.opRpm}rpm Peak: ${(tel.balance.peakFNet/1000).toFixed(2)} kN`, 6, 11);
+  }
+}
+
+/* ============================================================================
+ * UI TELEMETRY SYNC
+ * ========================================================================== */
+function updateUI(tel) {
+  const cfg = sim.cfg, geom = sim.geom, mp = tel.massProps, b = tel.balance, th = tel.thermal, st = tel.stress, tr = tel.torsional;
+  const mat = MATERIALS[cfg.material];
+
+  document.getElementById('hudLen').textContent = `${geom.totalLength.toFixed(0)} (+${th.totalAxialGrowthMm.toFixed(2)}) mm`;
+  document.getElementById('hudMass').textContent = `${mp.massKg.toFixed(2)} kg / ${mp.izzOriginKgM2.toFixed(4)}`;
+  document.getElementById('hudTemp').textContent = `${th.maxTempC.toFixed(1)} °C`;
+  const filmEl = document.getElementById('hudFilm');
+  filmEl.textContent = `${th.minOilFilmUm.toFixed(2)} µm`;
+  filmEl.className = 'stat-val ' + (th.minOilFilmUm >= 4.0 ? 'ok' : (th.minOilFilmUm >= 2.2 ? 'warn' : 'danger'));
+  const stEl = document.getElementById('hudStress');
+  stEl.textContent = `${st.maxVonMisesMPa.toFixed(0)} MPa (SF ${st.fatigueSF == null ? 'n/a' : st.fatigueSF.toFixed(2)})`;
+  stEl.className = 'stat-val ' + (st.fatigueSF == null ? 'warn' : (st.fatigueSF >= 1.5 ? 'ok' : (st.fatigueSF >= 1.0 ? 'warn' : 'danger')));
+  document.getElementById('hudRpm').textContent = `${Math.round(tel.liveRpm)}`;
+  document.getElementById('badgeTotalLen').textContent = `${geom.totalLength.toFixed(1)} mm`;
+
+  const tSlider = document.getElementById('targetLen');
+  const clL = clamp(Math.round(geom.totalLength), parseInt(tSlider.min, 10), parseInt(tSlider.max, 10));
+  tSlider.value = clL; document.getElementById('val_targetLen').textContent = `${clL} mm`;
+
+  document.getElementById('layoutSummary').innerHTML =
+    `<strong>${geom.layoutName}</strong> — ${geom.cylinders.length} Cyl · ${geom.mains.length} Mains · ${geom.throws.length} Pins<br>` +
+    `<strong>R:</strong> ${geom.R.toFixed(1)} mm | <strong>R/L:</strong> ${geom.lambda.toFixed(3)} | <strong>Pitch:</strong> ${geom.cylPitch.toFixed(1)} mm<br>` +
+    `<strong>Phases:</strong> [${geom.throws.map(t=>t.angleDeg+'°').join(', ')}]<br>` +
+    `<strong>Dynamics:</strong> ${geom.balanceNote}`;
+
+  document.getElementById('matPropsBox').innerHTML =
+    `<strong>E:</strong> ${mat.E_GPa} GPa | <strong>G:</strong> ${mat.G_GPa} GPa | <strong>ρ:</strong> ${mat.density} kg/m³<br>` +
+    `<strong>σ_y:</strong> ${mat.yieldMPa} MPa | <strong>S_e:</strong> ${mat.enduranceMPa} MPa | <strong>S_ut:</strong> ${mat.utsMPa ? mat.utsMPa + ' MPa' : '—'} | <strong>CTE:</strong> ${mat.cte_e6} µm/m·K<br>` +
+    `<strong>k:</strong> ${mat.k_WmK} W/m·K | <strong>c_p:</strong> ${mat.cp_JkgK} J/kg·K`;
+
+  const balBadge = document.getElementById('badgeBalance');
+  if (b.peakF1 < 5 && b.peakF2 < 5 && b.peakMNet < 200) { balBadge.textContent = 'INHERENTLY BALANCED'; balBadge.className = 'badge ok'; }
+  else if (b.withBobweight.frontGmm < 2500 && b.withBobweight.rearGmm < 2500) { balBadge.textContent = 'WELL BALANCED'; balBadge.className = 'badge ok'; }
+  else if (b.withBobweight.frontGmm < 15000) { balBadge.textContent = 'NEEDS TRIM'; balBadge.className = 'badge warn'; }
+  else { balBadge.textContent = 'HIGH UNBALANCE'; balBadge.className = 'badge danger'; }
+
+  const maxMainLoadkN = Math.max(...tel.loads.mainLoads.map(l => l.mag)) / 1000;
+  document.getElementById('balanceBox').innerHTML =
+    `<strong>Bobweight/Pin:</strong> ${b.bobweightPerPinG.toFixed(0)} g | <strong>Live Max Main Load:</strong> ${maxMainLoadkN.toFixed(1)} kN<br>` +
+    `<strong>2-Plane Bare:</strong> F=${b.bare.frontGmm.toFixed(0)}@${b.bare.frontAngDeg.toFixed(0)}° | R=${b.bare.rearGmm.toFixed(0)}@${b.bare.rearAngDeg.toFixed(0)}° g·mm<br>` +
+    `<strong>2-Plane w/Bob:</strong> F=${b.withBobweight.frontGmm.toFixed(0)}@${b.withBobweight.frontAngDeg.toFixed(0)}° | R=${b.withBobweight.rearGmm.toFixed(0)}@${b.withBobweight.rearAngDeg.toFixed(0)}°<br>` +
+    `<strong>1× / 2× Shaking @${cfg.opRpm}rpm:</strong> F1=${(b.peakF1/1000).toFixed(2)} / F2=${(b.peakF2/1000).toFixed(2)} kN<br>` +
+    `<strong>Net Combined:</strong> F=${(b.peakFNet/1000).toFixed(2)} kN | M=${b.peakMNet.toFixed(0)} N·m`;
+
+  const tc = mp.tensorCom, fT = v => v.toFixed(5);
+  document.getElementById('inertiaBox').innerHTML =
+    `<strong>Mass:</strong> ${mp.massKg.toFixed(3)} kg (${mp.volCm3.toFixed(1)} cm³, holes subtracted)<br>` +
+    `<strong>CoM:</strong> (${mp.comMm[0].toFixed(2)}, ${mp.comMm[1].toFixed(2)}, ${mp.comMm[2].toFixed(1)}) mm | <strong>Izz+Fly:</strong> ${mp.totalDrivetrainIzzKgM2.toFixed(4)}<br>` +
+    `<div class="tensor-grid"><div class="tensor-cell">Ixx ${fT(tc.Ixx)}</div><div class="tensor-cell">Ixy ${fT(tc.Ixy)}</div><div class="tensor-cell">Ixz ${fT(tc.Ixz)}</div>` +
+    `<div class="tensor-cell">Iyx ${fT(tc.Ixy)}</div><div class="tensor-cell">Iyy ${fT(tc.Iyy)}</div><div class="tensor-cell">Iyz ${fT(tc.Iyz)}</div>` +
+    `<div class="tensor-cell">Izx ${fT(tc.Ixz)}</div><div class="tensor-cell">Izy ${fT(tc.Iyz)}</div><div class="tensor-cell">Izz ${fT(tc.Izz)}</div></div>`;
+
+  const fBadge = document.getElementById('badgeFilm');
+  if (th.minOilFilmUm < 2.2 || th.hotMainClearanceUm < 14) { fBadge.textContent = `RISK ${th.minOilFilmUm.toFixed(1)}µm`; fBadge.className = 'badge danger'; }
+  else if (th.minOilFilmUm < 4.5) { fBadge.textContent = `THIN ${th.minOilFilmUm.toFixed(1)}µm`; fBadge.className = 'badge warn'; }
+  else { fBadge.textContent = `h_min ${th.minOilFilmUm.toFixed(1)}µm OK`; fBadge.className = 'badge ok'; }
+
+  document.getElementById('thermalBox').innerHTML =
+    `<strong>Transient Time:</strong> ${th.elapsedThermalSec.toFixed(1)} s | <strong>Max T:</strong> <strong>${th.maxTempC.toFixed(1)}°C</strong> (Mean ${th.meanTempC.toFixed(1)}°C)<br>` +
+    `<strong>Ocvirk Min Oil Film:</strong> <strong>${th.minOilFilmUm.toFixed(2)} µm</strong> | <strong>Friction:</strong> ${(th.totalBearingLossW/1000).toFixed(2)} kW<br>` +
+    `<strong>Sump Oil μ (${th.oilGrade}):</strong> ${th.muOilSumpMPas.toFixed(2)} mPa·s | <strong>Growth ΔL:</strong> +${th.totalAxialGrowthMm.toFixed(3)} mm<br>` +
+    `<strong>Hot Main Clear (${th.blockMaterial}):</strong> <strong>${th.hotMainClearanceUm.toFixed(1)} µm</strong> (Cold ${(cfg.coldClearance*1000).toFixed(0)} µm)`;
+
+  const sfBadge = document.getElementById('badgeSafety');
+  if (st.fatigueSF == null) { sfBadge.textContent = 'NO Sut - SF n/a'; sfBadge.className = 'badge warn'; }
+  else if (st.fatigueSF >= 1.5) { sfBadge.textContent = `PASS SF ${st.fatigueSF.toFixed(2)}`; sfBadge.className = 'badge ok'; }
+  else if (st.fatigueSF >= 1.0) { sfBadge.textContent = `MARGINAL ${st.fatigueSF.toFixed(2)}`; sfBadge.className = 'badge warn'; }
+  else { sfBadge.textContent = `FAIL SF ${st.fatigueSF.toFixed(2)}`; sfBadge.className = 'badge danger'; }
+
+  document.getElementById('stressBox').innerHTML =
+    `<strong>Wiebe WOT Peak P:</strong> ${sim.peakDesignBar.toFixed(1)} bar | <strong>Gas Force:</strong> ${st.peakGasForcekN.toFixed(1)} kN<br>` +
+    `<strong>Fillet K_t:</strong> ${st.Kt_fillet.toFixed(2)} | <strong>σ_b / τ:</strong> ${st.sigmaBendMPa.toFixed(0)} / ${st.tauPinMPa.toFixed(0)} MPa<br>` +
+    `<strong>Peak / Live von Mises:</strong> <strong>${st.maxVonMisesMPa.toFixed(0)}</strong> / ${st.liveMaxVmMPa.toFixed(0)} MPa<br>` +
+    `<strong>Yield SF / Goodman Fatigue SF:</strong> ${st.yieldSF.toFixed(2)} / <strong>${st.fatigueSF == null ? 'n/a (no S_ut)' : st.fatigueSF.toFixed(2)}</strong><br>` +
+    `<strong>σ_a / σ_m (Goodman cycle):</strong> ${st.sigmaAltMPa.toFixed(0)} / ${st.sigmaMeanMPa.toFixed(0)} MPa | <strong>S_e,corr:</strong> ${st.seCorrMPa.toFixed(0)} MPa`;
+
+  const cBadge = document.getElementById('badgeCrit');
+  cBadge.textContent = `fn1 ${tr.fn1Hz.toFixed(0)} Hz`;
+  cBadge.className = (Math.abs(tel.liveRpm - tr.critRpmMajor) < 550 || Math.abs(tel.liveRpm - tr.critRpmHalf) < 350) ? 'badge danger' : 'badge ok';
+
+  document.getElementById('torsionalBox').innerHTML =
+    `<strong>Throw Stiffness K_t:</strong> ${tr.Kt_throw_kNmRad.toFixed(1)} kN·m/rad (Leq ${tr.Leq_mm.toFixed(1)} mm)<br>` +
+    `<strong>Mode 1 / Mode 2:</strong> <strong>${tr.fn1Hz.toFixed(1)} Hz</strong> / ${tr.fn2Hz.toFixed(1)} Hz (${tr.nDof}-DOF)<br>` +
+    `<strong>Critical RPM (${tr.majorOrder}× / ${tr.majorOrder / 2}×):</strong> ${tr.critRpmMajor.toFixed(0)} / ${tr.critRpmHalf.toFixed(0)} RPM`;
+
+  document.getElementById('rk4TelemetryBox').innerHTML =
+    `<strong>RK4 Step:</strong> ${tel.rk4.subSteps} sub-steps (${tel.rk4.dtSubUs.toFixed(1)} µs) | <strong>DOF:</strong> ${tr.nDof}<br>` +
+    `<strong>Damper Twist:</strong> ${tel.rk4.relTwistDeg[0].toFixed(4)}° | <strong>Inst Gas Tq:</strong> ${tel.instantGasTorqueNm.toFixed(1)} N·m<br>` +
+    `<strong>Cyl P (bar):</strong> [${tel.cylinderPressuresBar.map(p => p.toFixed(1)).join(', ')}]`;
+}
+
+/* ============================================================================
+ * EXPORTERS (.GLB, .STL, .OBJ, v3 Physics .JSON, CadQuery .py, OpenSCAD .scad)
+ * ========================================================================== */
+function showToast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(window.__toastTimer); window.__toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+function getSlug() { return `crankshaft_${sim.cfg.layout.toLowerCase()}_s${Math.round(sim.cfg.stroke)}_L${Math.round(sim.geom.totalLength)}`; }
+
+function exportGLB() {
+  const scale = parseFloat(document.getElementById('glbScale').value) || 0.001;
+  const clone = crankRoot.clone(true); clone.rotation.set(0,0,0); clone.scale.setScalar(scale); clone.updateMatrixWorld(true);
+  clone.traverse(o => { if (o.isMesh && o.material) { const m = o.material.clone(); m.wireframe=false; m.transparent=false; m.opacity=1; m.depthWrite=true; o.material=m; } });
+  new GLTFExporter().parse(clone, res => {
+    downloadBlob(new Blob([res], { type: 'model/gltf-binary' }), `${getSlug()}.glb`);
+    showToast(`Exported ${getSlug()}.glb`);
+  }, err => { console.error(err); showToast('GLB error'); }, { binary: true });
+}
+
+function exportSTL() {
+  const prevZ = crankRoot.rotation.z; crankRoot.rotation.z = 0; crankRoot.updateMatrixWorld(true);
+  let triCount = 0; const meshes = [];
+  crankRoot.traverse(o => { if (o.isMesh && o.geometry && !o.name.includes('Oil_')) { const idx = o.geometry.getIndex(); triCount += Math.floor(idx ? idx.count/3 : o.geometry.attributes.position.count/3); meshes.push(o); } });
+  const buf = new ArrayBuffer(84 + triCount * 50), view = new DataView(buf);
+  const hdr = `Crankshaft True Sim v3 (${sim.cfg.layout}) mm`;
+  for (let i = 0; i < 80; i++) view.setUint8(i, i < hdr.length ? hdr.charCodeAt(i) : 32);
+  view.setUint32(80, triCount, true);
+  let off = 84; const vA=new THREE.Vector3(), vB=new THREE.Vector3(), vC=new THREE.Vector3(), cb=new THREE.Vector3(), ab=new THREE.Vector3();
+  for (const mesh of meshes) {
+    const pos = mesh.geometry.attributes.position, idx = mesh.geometry.getIndex(), m4 = mesh.matrixWorld;
+    const nT = Math.floor(idx ? idx.count/3 : pos.count/3);
+    for (let t = 0; t < nT; t++) {
+      vA.fromBufferAttribute(pos, idx ? idx.getX(t*3) : t*3).applyMatrix4(m4);
+      vB.fromBufferAttribute(pos, idx ? idx.getX(t*3+1) : t*3+1).applyMatrix4(m4);
+      vC.fromBufferAttribute(pos, idx ? idx.getX(t*3+2) : t*3+2).applyMatrix4(m4);
+      cb.subVectors(vC, vB); ab.subVectors(vA, vB); cb.cross(ab).normalize();
+      view.setFloat32(off, cb.x, true); off+=4; view.setFloat32(off, cb.y, true); off+=4; view.setFloat32(off, cb.z, true); off+=4;
+      view.setFloat32(off, vA.x, true); off+=4; view.setFloat32(off, vA.y, true); off+=4; view.setFloat32(off, vA.z, true); off+=4;
+      view.setFloat32(off, vB.x, true); off+=4; view.setFloat32(off, vB.y, true); off+=4; view.setFloat32(off, vB.z, true); off+=4;
+      view.setFloat32(off, vC.x, true); off+=4; view.setFloat32(off, vC.y, true); off+=4; view.setFloat32(off, vC.z, true); off+=4;
+      view.setUint16(off, 0, true); off+=2;
+    }
+  }
+  crankRoot.rotation.z = prevZ;
+  downloadBlob(new Blob([buf], { type: 'application/octet-stream' }), `${getSlug()}.stl`);
+  showToast(`Exported ${getSlug()}.stl (${triCount.toLocaleString()} tris)`);
+}
+
+function exportOBJ() {
+  const prevZ = crankRoot.rotation.z; crankRoot.rotation.z = 0; crankRoot.updateMatrixWorld(true);
+  const lines = [`# Crankshaft True Sim v3 (${sim.cfg.layout}) mm`]; let vOff = 1; const v = new THREE.Vector3();
+  crankRoot.traverse(o => {
+    if (o.isMesh && o.geometry && !o.name.includes('Oil_')) {
+      lines.push(`o ${o.name || 'Part'}`);
+      const pos = o.geometry.attributes.position, idx = o.geometry.getIndex(), m4 = o.matrixWorld;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m4); lines.push(`v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}`); }
+      if (idx) for (let i = 0; i < idx.count; i += 3) lines.push(`f ${idx.getX(i)+vOff} ${idx.getX(i+1)+vOff} ${idx.getX(i+2)+vOff}`);
+      else for (let i = 0; i < pos.count; i += 3) lines.push(`f ${i+vOff} ${i+1+vOff} ${i+2+vOff}`);
+      vOff += pos.count;
+    }
+  });
+  crankRoot.rotation.z = prevZ;
+  downloadBlob(new Blob([lines.join('\n')], { type: 'text/plain' }), `${getSlug()}.obj`);
+  showToast(`Exported ${getSlug()}.obj`);
+}
+
+/* ============================================================================
+ * UI BINDINGS & CONTROLS
+ * ========================================================================== */
+const CFG_SLIDERS = [
+  ['stroke',' mm',1], ['vBankAngle','°',0], ['splitAngle','°',0],
+  ['snoutLen',' mm',0], ['snoutDia',' mm',0], ['flangeDia',' mm',0], ['flangeThick',' mm',0], ['rearSealLen',' mm',0],
+  ['mainDia',' mm',1], ['mainWidth',' mm',1], ['rodDia',' mm',1], ['rodWidth',' mm',1], ['vRodGap',' mm',1],
+  ['hollowPct','%',0], ['bevel',' mm',1], ['coldClearance',' mm',3],
+  ['webThick',' mm',1], ['webWidth',' mm',1], ['cwRadius',' mm',1], ['cwArc','°',0], ['cwThickScale','×',2], ['pinMargin',' mm',1], ['cwPhase','°',0],
+  ['boreDia',' mm',1], ['rodLen',' mm',1], ['pistonMass',' g',0], ['rodMass',' g',0], ['rodRotPct','%',0], ['balanceFactor','%',0],
+  ['flywheelI','',3], ['damperI','',4], ['damperZeta','',2],
+  ['rc','',1], ['boostBar',' bar',1], ['opRpm','',0], ['oilTemp',' °C',0], ['ambientTemp',' °C',0]
+];
+const UI_SLIDERS = [
+  ['throttle','%',0], ['dynoLoad',' N·m',0], ['timeScale','×',2], ['thermalScale','×',0]
+];
+
+function populateVariants() {
+  const ld = LAYOUTS[sim.cfg.layout];
+  const sel = document.getElementById('variantSelect'); sel.innerHTML = '';
+  ld.variants.forEach(v => { const o = document.createElement('option'); o.value = v.id; o.textContent = v.label; sel.appendChild(o); });
+  if (!ld.variants.some(v => v.id === sim.cfg.variant)) sim.cfg.variant = ld.variants[0].id;
+  sel.value = sim.cfg.variant;
+  const av = ld.variants.find(v => v.id === sim.cfg.variant) || ld.variants[0];
+  if (av.split && av.defaultSplit) sim.cfg.splitAngle = av.defaultSplit;
+  document.getElementById('vBankRow').style.display = ld.isV ? 'block' : 'none';
+  document.getElementById('splitAngleRow').style.display = av.split ? 'block' : 'none';
+  document.getElementById('vRodGapRow').style.display = (ld.isV && !av.split) ? 'block' : 'none';
+}
+
+function syncAllInputs() {
+  for (const [id, u, d] of CFG_SLIDERS) {
+    const el = document.getElementById(id), lbl = document.getElementById('val_' + id);
+    if (el) el.value = sim.cfg[id];
+    if (lbl) lbl.textContent = Number(sim.cfg[id]).toFixed(d) + u;
+  }
+  for (const [id, u, d] of UI_SLIDERS) {
+    const el = document.getElementById(id), lbl = document.getElementById('val_' + id);
+    if (el) el.value = ui[id];
+    if (lbl) lbl.textContent = Number(ui[id]).toFixed(d) + u;
+  }
+  for (const [id, key] of [
+    ['cwMode','cwMode'], ['cwStyle','cwStyle'], ['materialSelect','material'],
+    ['fuelMode','fuelMode'], ['oilGrade','oilGrade'], ['blockMaterial','blockMaterial'],
+    ['flangeBolts','flangeBolts'], ['snoutKeyway','snoutKeyway'], ['originMode','originMode']
+  ]) {
+    document.getElementById(id).value = String(sim.cfg[key]);
+  }
+  document.getElementById('showOil').checked = sim.cfg.showOil;
+  document.querySelectorAll('.layout-btn').forEach(b => b.classList.toggle('active', b.dataset.layout === sim.cfg.layout));
+}
+
+function fitCamera(view = 'iso') {
+  const len = sim.geom.totalLength, rad = Math.max(sim.cfg.cwRadius, sim.geom.R + sim.cfg.rodDia*0.5, sim.cfg.flangeDia*0.5);
+  const dist = Math.max(len * 1.18, rad * 3.8, 220), zT = sim.geom.zGeoMid;
+  controls.target.set(0, 0, zT);
+  if (view === 'iso')   camera.position.set(dist*0.66, dist*0.42, zT + dist*0.68);
+  if (view === 'side')  camera.position.set(dist*1.05, 10, zT);
+  if (view === 'front') camera.position.set(0, 10, zT - dist*1.05);
+  if (view === 'top')   camera.position.set(0, dist*1.05, zT + 0.01);
+  controls.update();
+}
+
+function setRenderMode(mode) {
+  ui.renderMode = mode;
+  document.getElementById('modeMetal').classList.toggle('active', mode === 'metal');
+  document.getElementById('modeThermal').classList.toggle('thermal-on', mode === 'thermal');
+  document.getElementById('modeStress').classList.toggle('stress-on', mode === 'stress');
+  document.getElementById('modeOil').classList.toggle('oil-on', mode === 'oil');
+  document.getElementById('modeXray').classList.toggle('active', mode === 'xray');
+  buildCrankshaft3D();
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active'); document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+const sidebar = document.getElementById('sidebar');
+document.getElementById('closeSidebarBtn').addEventListener('click', () => sidebar.classList.add('collapsed'));
+document.getElementById('openSidebarBtn').addEventListener('click', () => sidebar.classList.remove('collapsed'));
+if (window.innerWidth <= 860) sidebar.classList.add('collapsed');
+
+document.querySelectorAll('.layout-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    sim.cfg.layout = btn.dataset.layout;
+    sim.cfg.vBankAngle = LAYOUTS[sim.cfg.layout].defaultBank || 90;
+    sim.cfg.customAnglesStr = ''; document.getElementById('customAngles').value = '';
+    document.getElementById('presetSelect').value = 'custom';
+    populateVariants(); sim.rebuild(false); sim.solveThermalEquilibrium(sim.cfg.opRpm);
+    syncAllInputs(); buildCrankshaft3D(); fitCamera('iso');
+    showToast(`Layout → ${LAYOUTS[sim.cfg.layout].name}`);
+  });
+});
+
+document.getElementById('variantSelect').addEventListener('change', e => {
+  sim.cfg.variant = e.target.value; sim.cfg.customAnglesStr = ''; document.getElementById('customAngles').value = '';
+  populateVariants(); sim.rebuild(true); syncAllInputs(); buildCrankshaft3D();
+});
+
+document.getElementById('presetSelect').addEventListener('change', e => {
+  const p = PRESETS[e.target.value]; if (!p) return;
+  Object.assign(sim.cfg, p); sim.cfg.customAnglesStr = ''; document.getElementById('customAngles').value = '';
+  populateVariants(); sim.rebuild(false); sim.solveThermalEquilibrium(sim.cfg.opRpm);
+  syncAllInputs(); buildCrankshaft3D(); fitCamera('iso');
+  showToast(`Loaded Preset: ${e.target.options[e.target.selectedIndex].text}`);
+});
+
+document.getElementById('applyAnglesBtn').addEventListener('click', () => {
+  sim.cfg.customAnglesStr = document.getElementById('customAngles').value.trim();
+  sim.rebuild(false); sim.solveThermalEquilibrium(sim.cfg.opRpm); buildCrankshaft3D(); fitCamera('iso');
+});
+
+document.getElementById('targetLen').addEventListener('input', e => { document.getElementById('val_targetLen').textContent = `${e.target.value} mm`; });
+document.getElementById('fitLengthBtn').addEventListener('click', () => {
+  const target = parseFloat(document.getElementById('targetLen').value);
+  if (!target || sim.geom.totalLength <= 0) return;
+  const r = target / sim.geom.totalLength;
+  sim.cfg.mainWidth = clamp(Number((sim.cfg.mainWidth * r).toFixed(1)), 12, 65);
+  sim.cfg.rodWidth  = clamp(Number((sim.cfg.rodWidth  * r).toFixed(1)), 10, 55);
+  sim.cfg.webThick  = clamp(Number((sim.cfg.webThick  * r).toFixed(1)), 7, 42);
+  sim.cfg.snoutLen  = clamp(Math.round(sim.cfg.snoutLen * r), 15, 130);
+  sim.cfg.rearSealLen = clamp(Math.round(sim.cfg.rearSealLen * r), 8, 50);
+  sim.cfg.flangeThick = clamp(Math.round(sim.cfg.flangeThick * r), 6, 36);
+  sim.rebuild(true); syncAllInputs(); buildCrankshaft3D(); fitCamera('iso');
+  showToast(`Axial Length Fitted → ${sim.geom.totalLength.toFixed(1)} mm`);
+});
+
+for (const [id, u, d] of CFG_SLIDERS) {
+  document.getElementById(id).addEventListener('input', e => {
+    sim.cfg[id] = parseFloat(e.target.value);
+    document.getElementById('val_' + id).textContent = sim.cfg[id].toFixed(d) + u;
+    sim.rebuild(true);
+    if (['oilTemp','ambientTemp','opRpm','rc','boostBar','coldClearance'].includes(id) && !ui.running) {
+      sim.solveThermalEquilibrium(sim.cfg.opRpm);
+    }
+    buildCrankshaft3D();
+  });
+}
+for (const [id, u, d] of UI_SLIDERS) {
+  document.getElementById(id).addEventListener('input', e => {
+    ui[id] = parseFloat(e.target.value);
+    document.getElementById('val_' + id).textContent = ui[id].toFixed(d) + u;
+    drawScope(sim.lastTelemetry);
+  });
+}
+for (const [id, key, isInt] of [
+  ['cwMode','cwMode',false], ['cwStyle','cwStyle',false], ['materialSelect','material',false],
+  ['fuelMode','fuelMode',false], ['oilGrade','oilGrade',false], ['blockMaterial','blockMaterial',false],
+  ['originMode','originMode',false], ['flangeBolts','flangeBolts',true], ['snoutKeyway','snoutKeyway',true]
+]) {
+  document.getElementById(id).addEventListener('change', e => {
+    sim.cfg[key] = isInt ? parseInt(e.target.value, 10) : e.target.value;
+    sim.rebuild(true);
+    if (!ui.running) sim.solveThermalEquilibrium(sim.cfg.opRpm);
+    buildCrankshaft3D();
+  });
+}
+document.getElementById('meshQuality').addEventListener('change', e => { ui.meshQuality = parseInt(e.target.value, 10); buildCrankshaft3D(); });
+document.getElementById('simMode').addEventListener('change', e => { ui.simMode = e.target.value; });
+document.getElementById('showOil').addEventListener('change', e => { sim.cfg.showOil = e.target.checked; sim.rebuild(true); buildCrankshaft3D(); });
+document.getElementById('showVectors').addEventListener('change', e => { ui.showVectors = e.target.checked; updateVectors3D(sim.lastTelemetry); });
+document.getElementById('showTwist').addEventListener('change', e => { ui.showTwist = e.target.checked; });
+document.getElementById('useExtPressure').addEventListener('change', e => { ui.useExtPressure = e.target.checked; });
+document.getElementById('extPressureBar').addEventListener('input', e => { ui.extPressureStr = e.target.value; });
+
+document.getElementById('btnColdStart').addEventListener('click', () => {
+  const tel = sim.setColdStart();
+  applyLiveShading(tel); updateUI(tel); drawScope(tel);
+  showToast(`Cold Start initialized at ${sim.cfg.ambientTemp}°C — click ▶ Run RK4 to watch transient warm-up!`);
+});
+document.getElementById('btnSteadyTherm').addEventListener('click', () => {
+  const tel = sim.solveThermalEquilibrium(ui.running ? sim.lastTelemetry.liveRpm : sim.cfg.opRpm);
+  applyLiveShading(tel); updateUI(tel); drawScope(tel);
+  showToast(`Converged to thermal equilibrium (Max ${tel.thermal.maxTempC.toFixed(1)}°C)`);
+});
+
+function toggleRun() {
+  ui.running = !ui.running;
+  if (ui.running && sim.lastTelemetry.liveRpm < 300) sim.setSpeedRpm(900);
+  document.getElementById('toggleSpinBtn').textContent = ui.running ? '⏸ Pause' : '▶ Run RK4';
+  document.getElementById('btnSpinQuick').textContent = ui.running ? '⏸ PAUSE' : '▶ RUN';
+  document.getElementById('btnSpinQuick').classList.toggle('active', ui.running);
+}
+document.getElementById('toggleSpinBtn').addEventListener('click', toggleRun);
+document.getElementById('btnSpinQuick').addEventListener('click', toggleRun);
+document.getElementById('pulseStarterBtn').addEventListener('click', () => {
+  sim.setSpeedRpm(Math.min(sim.lastTelemetry.liveRpm + 1200, 11000));
+  if (!ui.running) toggleRun();
+  showToast('Starter / Throttle Impulse (+1200 RPM)');
+});
+document.getElementById('resetAngleBtn').addEventListener('click', () => {
+  sim.setSpeedRpm(0, 0);
+  const tel = sim.step(0, { throttle: ui.throttle / 100 });
+  crankRoot.rotation.z = 0;
+  meshRegistry.forEach(r => { r.mesh.rotation.z = r.baseRotZ; });
+  orbitHistory.length = 0;
+  updateVectors3D(tel); updateUI(tel); drawScope(tel);
+});
+
+document.getElementById('camIso').addEventListener('click', () => fitCamera('iso'));
+document.getElementById('camSide').addEventListener('click', () => fitCamera('side'));
+document.getElementById('camFront').addEventListener('click', () => fitCamera('front'));
+document.getElementById('camTop').addEventListener('click', () => fitCamera('top'));
+document.getElementById('modeMetal').addEventListener('click', () => setRenderMode('metal'));
+document.getElementById('modeThermal').addEventListener('click', () => setRenderMode('thermal'));
+document.getElementById('modeStress').addEventListener('click', () => setRenderMode('stress'));
+document.getElementById('modeOil').addEventListener('click', () => setRenderMode('oil'));
+document.getElementById('modeXray').addEventListener('click', () => setRenderMode('xray'));
+document.getElementById('btnWire').addEventListener('click', e => { ui.wireframe = !ui.wireframe; e.target.classList.toggle('active', ui.wireframe); buildCrankshaft3D(); });
+
+document.querySelectorAll('.sbtn[data-scope]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    ui.scopeTab = btn.dataset.scope;
+    document.querySelectorAll('.sbtn[data-scope]').forEach(b => b.classList.toggle('active', b === btn));
+    drawScope(sim.lastTelemetry);
+  });
+});
+function setScopeVis(show) {
+  ui.showScope = show;
+  document.getElementById('scopePanel').classList.toggle('hidden', !show);
+  document.getElementById('btnScope').classList.toggle('active', show);
+  if (show) drawScope(sim.lastTelemetry);
+}
+document.getElementById('closeScopeBtn').addEventListener('click', () => setScopeVis(false));
+document.getElementById('btnScope').addEventListener('click', () => setScopeVis(!ui.showScope));
+
+document.getElementById('exportGlbBtn').addEventListener('click', exportGLB);
+document.getElementById('exportStlBtn').addEventListener('click', exportSTL);
+document.getElementById('exportObjBtn').addEventListener('click', exportOBJ);
+document.getElementById('exportJsonBtn').addEventListener('click', () => {
+  downloadBlob(new Blob([JSON.stringify(sim.exportPhysicsJSON(), null, 2)], { type: 'application/json' }), `${getSlug()}_true_physics_v3.json`);
+  showToast('Exported v3 True Engineering Physics JSON');
+});
+document.getElementById('exportCadQueryBtn').addEventListener('click', () => {
+  downloadBlob(new Blob([sim.exportCadQueryScript(getSlug())], { type: 'text/x-python' }), `${getSlug()}_cadquery.py`);
+  showToast('Exported CadQuery .py (True B-Rep .STEP)');
+});
+document.getElementById('exportScadBtn').addEventListener('click', () => {
+  downloadBlob(new Blob([sim.exportOpenSCADScript()], { type: 'text/plain' }), `${getSlug()}.scad`);
+  showToast(`Exported ${getSlug()}.scad`);
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ============================================================================
+ * INIT & 60 FPS COUPLED SIMULATION LOOP
+ * ========================================================================== */
+populateVariants();
+syncAllInputs();
+buildCrankshaft3D();
+fitCamera('iso');
+
+let lastMs = performance.now();
+let uiCounter = 0;
+
+// Sample a 720-degree external pressure trace (Pa) at a cycle angle.
+// tracePa is a 721-point Float64Array: index k = pressure at k degrees,
+// index 720 == index 0 (closed loop). Linear interpolation between degrees.
+// (Function declaration: hoisted, so evalDerivatives() above may call it.)
+function samplePressureTracePa(tracePa, cycleDeg) {
+  const deg = ((cycleDeg % 720) + 720) % 720;
+  const i0 = Math.floor(deg);
+  const frac = deg - i0;
+  return tracePa[i0] * (1 - frac) + tracePa[Math.min(721 - 1, i0 + 1)] * frac;
+}
+
+// Parse the external-pressure input into a 720-degree pressure trace P(theta).
+// SEMANTICS (Fix Lane E): the comma list is CONTROL POINTS over one 720-degree
+// 4-stroke cycle, evenly spaced (point k at cycle angle k * 720 / N), linearly
+// interpolated between points, closing the loop (value at 720 deg = first
+// value). Each cylinder samples the same trace shifted by its firing offset,
+// exactly like the internal Wiebe fallback (cycleDeg = theta - firingOffset).
+// The previous reading -- one constant pressure per cylinder -- pinned e.g.
+// cylinder 1 at 120 bar for the whole cycle and is kept only as a deprecated
+// legacy form for direct API callers (see evalDerivatives). The 0.2 bar floor
+// on control values is unchanged.
+function parseExternalPressuresPa() {
+  if (!ui.useExtPressure) return null;
+  const nums = ui.extPressureStr.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
+  if (nums.length === 0) return null;
+  const n = nums.length;
+  const trace = new Float64Array(721);
+  for (let k = 0; k <= 720; k++) {
+    const pos = (k / 720) * n; // position in control-point units; wraps at 720 deg
+    const i0 = Math.floor(pos) % n;
+    const i1 = (i0 + 1) % n;
+    const frac = pos - Math.floor(pos);
+    const bar = Math.max(0.2, nums[i0]) * (1 - frac) + Math.max(0.2, nums[i1]) * frac;
+    trace[k] = bar * 1e5;
+  }
+  return trace;
+}
+
+// Fixed-step accumulator (reproducibility fix, old error #7): the simulation
+// advances in constant FIXED_DT_SIM steps of simulated time, so identical
+// simulated time gives identical results for ANY frame-rate pattern. Real
+// elapsed time is accumulated; leftover (< 1 step) carries to the next frame.
+// Per-frame steps are capped so total advanced sim time never exceeds the old
+// 35 ms frame-cap ceiling (0.035 * timeScale); excess accumulated time is
+// dropped, not banked (spiral-of-death guard). The 1e-12 s epsilon in the
+// while-condition only absorbs binary floating-point dust when accumulating
+// (1/60 s * 0.06) frame times; it is 1e-9 of one step and changes no physics.
+// The RK4 integrator and every physics formula are untouched.
+
+const FIXED_DT_SIM = 0.001; // 1 ms simulated time per accumulator step
+let simAcc = 0;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dtReal = Math.min(0.035, (now - lastMs) / 1000);
+  lastMs = now;
+
+  if (ui.running) {
+    simAcc += dtReal * ui.timeScale;
+    const maxSteps = Math.max(1, Math.ceil((0.035 * ui.timeScale) / FIXED_DT_SIM));
+    const stepInputs = {
+      cylinderPressuresPa: parseExternalPressuresPa(),
+      throttle: ui.throttle / 100,
+      loadTorqueNm: ui.dynoLoad,
+      kinematicRpm: ui.simMode === 'kinematic' ? sim.cfg.opRpm : null,
+      thermalTimeScale: ui.thermalScale
+    };
+    let tel = null;
+    let steps = 0;
+    while (simAcc >= FIXED_DT_SIM - 1e-12 && steps < maxSteps) {
+      tel = sim.step(FIXED_DT_SIM, stepInputs);
+      simAcc -= FIXED_DT_SIM;
+      steps++;
+    }
+    // Spiral-of-death guard: never carry more than one frame-cap of time.
+    if (simAcc > 0.035 * ui.timeScale) simAcc = 0.035 * ui.timeScale;
+    // No fixed step fell due this frame (high frame rate): evaluate telemetry
+    // at the current state without advancing (dtSec = 0 path).
+    if (!tel) tel = sim.step(0, stepInputs);
+
+    crankRoot.rotation.z = -(tel.crankAngleDeg * Math.PI) / 180;
+
+    // Apply REAL N-DOF RK4 elastic twist per DOF (exaggerated x35 so torsional flex is visually inspectable!)
+    if (ui.showTwist) {
+      const tw = tel.rk4.relTwistDeg;
+      for (const item of meshRegistry) {
+        const dRad = ((tw[item.dofIdx] || 0) * Math.PI / 180) * 35;
+        item.mesh.rotation.z = item.baseRotZ - dRad;
+      }
+    }
+
+    // Record center main bearing load orbit
+    const mIdx = Math.min(tel.loads.mainLoads.length - 1, Math.max(0, Math.floor(tel.loads.mainLoads.length / 2)));
+    orbitHistory.push({ fx: tel.loads.mainLoads[mIdx].fx, fy: tel.loads.mainLoads[mIdx].fy });
+    if (orbitHistory.length > MAX_ORBIT_PTS) orbitHistory.shift();
+
+    updateVectors3D(tel);
+    if (ui.renderMode === 'thermal' || ui.renderMode === 'stress' || ui.renderMode === 'oil') applyLiveShading(tel);
+
+    uiCounter++;
+    if (uiCounter % 3 === 0) updateUI(tel);
+    else document.getElementById('hudRpm').textContent = `${Math.round(tel.liveRpm)}`;
+
+    drawScope(tel);
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
